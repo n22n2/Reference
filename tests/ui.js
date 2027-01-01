@@ -6,9 +6,10 @@ module.exports=async(win,call,lib)=>{
   fs.writeFileSync(p.join(dir,name+'.png'),(await win.webContents.capturePage()).toPNG())
  }
  await wait(600)
- assert.equal(win.getTitle(),'Reference · 设计参考')
- assert.equal(lib.all.size,0)
+ if(!process.env.REFERENCE_RESTART)assert.equal(win.getTitle(),'Reference · 设计参考')
+ if(!process.env.REFERENCE_RESTART)assert.equal(lib.all.size,0)
  switch(process.env.REFERENCE_SUITE){
+  case 'languages': await require('./languages')(win,lib,snap);break
   case 'drop': await require('./drop')(win,lib);break
   case 'rotation': await require('./rotation')(win,lib,call,snap);break
   case 'scrub':
@@ -19,6 +20,6 @@ module.exports=async(win,call,lib)=>{
    await require('./scrub')(win,lib,call);break
   default: throw Error('Unknown suite')
  }
- fs.writeFileSync(p.join(dir,'ok'),'ok')
+ fs.writeFileSync(p.join(dir,process.env.REFERENCE_RESTART?'reopened':'ok'),'ok')
  app.quit()
 }

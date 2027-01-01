@@ -1,7 +1,7 @@
 chrome.runtime.onInstalled.addListener(()=>{
  chrome.contextMenus.removeAll(()=>{
-  chrome.contextMenus.create({id:'asset',title:'保存素材到 Reference',contexts:['image','video','audio']})
-  chrome.contextMenus.create({id:'bookmark',title:'保存书签到 Reference',contexts:['page','link']})
+  chrome.contextMenus.create({id:'asset',title:chrome.i18n.getMessage('saveMedia'),contexts:['image','video','audio']})
+  chrome.contextMenus.create({id:'bookmark',title:chrome.i18n.getMessage('saveBookmark'),contexts:['page','link']})
  })
 })
 async function save(url,name){
@@ -13,7 +13,7 @@ async function save(url,name){
  setTimeout(()=>chrome.action.setBadgeText({text:''}),2500)
 }
 chrome.contextMenus.onClicked.addListener((info,tab)=>{
- let name=(tab.title||'采集').slice(0,65)+' '+Date.now()
+ let name=(tab.title||chrome.i18n.getMessage('capture')).slice(0,65)+' '+Date.now()
  if(info.menuItemId==='bookmark'){
   let u=info.linkUrl||tab.url
   if(/^https?:\/\//i.test(u))save('data:text/plain;charset=utf-8,'+encodeURIComponent('[InternetShortcut]\r\nURL='+u+'\r\n'),name+'.url')
@@ -23,6 +23,6 @@ chrome.contextMenus.onClicked.addListener((info,tab)=>{
  }
 })
 chrome.action.onClicked.addListener(async tab=>{
- try{await save(await chrome.tabs.captureVisibleTab(tab.windowId,{format:'png'}),'网页截图 '+Date.now()+'.png')}
+ try{await save(await chrome.tabs.captureVisibleTab(tab.windowId,{format:'png'}),chrome.i18n.getMessage('screenshot')+' '+Date.now()+'.png')}
  catch{chrome.action.setBadgeText({text:'!'})}
 })

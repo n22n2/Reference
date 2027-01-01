@@ -1,7 +1,7 @@
 const fs=require('node:fs'),p=require('node:path'),os=require('node:os')
 const {execFileSync}=require('node:child_process')
 const ff=p.resolve('src/node_modules/@ffmpeg-installer/win32-x64/ffmpeg.exe')
-for(const suite of ['drop','rotation','scrub']){
+for(const suite of ['languages','drop','rotation','scrub']){
  const dir=fs.mkdtempSync(p.join(os.tmpdir(),'reference-test-'))
  const inputs=p.join(dir,'inputs')
  fs.mkdirSync(inputs)
@@ -17,8 +17,15 @@ for(const suite of ['drop','rotation','scrub']){
   generate('anullsrc=r=44100:cl=stereo','-t','1',output('静音.wav'))
  }
  try{
-  execFileSync(require('electron'),['src'],{env:{...process.env,SHIJI_TEST:dir,REFERENCE_SUITE:suite},stdio:'inherit',timeout:90000,windowsHide:true})
-  if(!fs.existsSync(p.join(dir,'ok')))throw Error('No test result')
+  const launch=(restart='')=>execFileSync(process.env.REFERENCE_BINARY||require('electron'),process.env.REFERENCE_BINARY?[]:['src'],{env:{...process.env,SHIJI_TEST:dir,REFERENCE_SUITE:suite,REFERENCE_RESTART:restart},stdio:'inherit',timeout:suite==='languages'?240000:90000,windowsHide:true})
+  launch()
+  if(suite==='languages'){
+   console.log('Language test output:',dir)
+   launch('1')
+   assertResult('reopened')
+  }
+  assertResult('ok')
+  function assertResult(name){if(!fs.existsSync(p.join(dir,name)))throw Error('No test result')}
   console.log('PASS',suite)
  }catch(e){
   console.error('Test output:',dir)

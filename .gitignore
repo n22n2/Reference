@@ -22,3 +22,6 @@
 !/src/extension/worker.js
 !/tests/
 !/tests/*.js
+!/src/extension/_locales/
+!/src/extension/_locales/*/
+!/src/extension/_locales/*/messages.json

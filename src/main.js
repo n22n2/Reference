@@ -10,6 +10,10 @@ const legacyProfile=p.join(app.getPath('appData'),'拾集')
 const profile=testing?process.env.SHIJI_TEST:fs.existsSync(p.join(legacyProfile,'config.json'))?legacyProfile:app.getPath('userData')
 app.setPath('userData',profile)
 app.setPath('sessionData',profile)
+const I18n=require('./i18n'),{tr}=I18n
+const localeFile=p.join(profile,'language.json')
+try{I18n.set(JSON.parse(fs.readFileSync(localeFile,'utf8')))}catch{}
+app.commandLine.appendSwitch('lang',I18n.code)
 const conf=p.join(app.getPath('userData'),'config.json')
 let win,lib,watcher,busy=false,cancel=false,history=[]
 if(!app.requestSingleInstanceLock())app.quit()
@@ -23,6 +27,14 @@ function loadLibrary(dir){
  fs.writeFileSync(conf,JSON.stringify(history))
  watch()
 }
+function importFolder(){
+ const existing=lib.state.folders.find(f=>f.id===lib.state.importFolder)
+ if(existing)return existing.id
+ const legacy=lib.state.folders.find(f=>!f.parent&&f.name==='自动收集')
+ const id=legacy?.id||lib.folder(tr('自动收集'))
+ lib.settings({...lib.state,importFolder:id})
+ return id
+}
 function watch(){
  watcher?.close()
  let dir=lib.state.watch
@@ -31,12 +43,12 @@ function watch(){
  watcher=chokidar.watch(dir,{ignoreInitial:true,awaitWriteFinish:true,followSymlinks:false,ignored:/(^|[/\\])\.|(\.crdownload|\.part|\.tmp)$/i}).on('add',async file=>{
   while(busy)await new Promise(r=>setTimeout(r,500))
   if(here!==lib||lib.state.watch!==dir)return
-  try{await lock(()=>lib.add(file,{folders:[lib.folder('自动收集')]}));send('refresh','已自动收集 '+p.basename(file))}catch(e){send('refresh',e.message)}
- }).on('error',e=>send('refresh','监控失败 '+e.message))
+  try{await lock(()=>lib.add(file,{folders:[importFolder()]}));send('refresh',tr('已自动收集 {0}',p.basename(file)))}catch(e){send('refresh',e.message)}
+ }).on('error',e=>send('refresh',tr('监控失败 {0}',e.message)))
 }
 function send(event,x){if(win&&!win.isDestroyed())win.webContents.send(event,x)}
 async function lock(fn){
- if(busy)throw Error('正在处理文件，请稍候')
+ if(busy)throw Error(tr('正在处理文件，请稍候'))
  busy=true;cancel=false
  try{return await fn()}finally{busy=false}
 }
@@ -46,7 +58,7 @@ async function choose(folder=true,multi=false){
 }
 function web(url){
  let u=new URL(url)
- if(!['http:','https:'].includes(u.protocol))throw Error('请输入有效的网页地址')
+ if(!['http:','https:'].includes(u.protocol))throw Error(tr('请输入有效的网页地址'))
  return u.href
 }
 async function capture(){
@@ -64,6 +76,12 @@ async function call(action,x={}){
  switch(action){
   case 'scrubStart':return scrub.start(lib,a)
   case 'scrubState':return scrub.state(x.id,x.known,x.hasTimes)
+  case 'language':{
+   if(typeof x!=='string'||!Object.hasOwn(I18n.languages,x))throw Error('Unknown language')
+   fs.writeFileSync(localeFile,JSON.stringify(x))
+   I18n.set(x)
+   return true
+  }
   case 'snapshot':return {...lib.snapshot(),history,extension:p.join(__dirname,'extension'),download:p.join(app.getPath('downloads'),'Reference 采集')}
   case 'edit':return lib.edit(x)
   case 'purge':return lock(()=>{scrub.purge(lib,x);return lib.purge(x)})
@@ -78,7 +96,7 @@ async function call(action,x={}){
   case 'clipboard':{
    let img=clipboard.readImage()
    if(img.isEmpty())return {text:clipboard.readText()}
-   return lock(()=>lib.add('剪贴板 '+Date.now()+'.png',{folders:x.parent?[x.parent]:[]},img.toPNG()))
+   return lock(()=>lib.add(tr('剪贴板')+' '+Date.now()+'.png',{folders:x.parent?[x.parent]:[]},img.toPNG()))
   }
   case 'copy':if(x.text!=null)clipboard.writeText(x.text);else if(a){
    let img=nativeImage.createFromPath(lib.path(a))
@@ -93,9 +111,9 @@ async function call(action,x={}){
    if(x.image){
     let r=await fetch(url,{signal:AbortSignal.timeout(30000)})
     let ext=r.headers.get('content-type')?.match(/^image\/(png|jpe?g|webp|gif|avif|svg\+xml|bmp)/i)?.[1]
-    if(!r.ok||!ext)throw Error('无法下载，请使用图片直链')
+    if(!r.ok||!ext)throw Error(tr('无法下载，请使用图片直链'))
     let chunks=[],n=0
-    for await(let part of r.body){n+=part.length;if(n>104857600)throw Error('图片超过 100 MB');chunks.push(part)}
+    for await(let part of r.body){n+=part.length;if(n>104857600)throw Error(tr('图片超过 100 MB'));chunks.push(part)}
     return lib.add(title+'.'+ext.split('+')[0],meta,Buffer.concat(chunks))
    }
    return lib.add(title+'.url',meta,Buffer.from('[InternetShortcut]\r\nURL='+url+'\r\n'))
@@ -104,7 +122,7 @@ async function call(action,x={}){
    if(a.kind==='bookmark')return shell.openExternal(web(a.url))
    if(x.show)return shell.showItemInFolder(lib.path(a))
    if(!['image','font','audio','video','pdf'].includes(a.kind)){
-    let c=await dialog.showMessageBox(win,{type:'warning',message:'确认使用系统程序打开 “'+a.name+'.'+a.ext+'”？',detail:'请仅打开来源可信的文件。',buttons:['取消','打开'],defaultId:0,cancelId:0});if(!c.response)return
+    let c=await dialog.showMessageBox(win,{type:'warning',message:tr('确认使用系统程序打开 “{0}”？',a.name+'.'+a.ext),detail:tr('请仅打开来源可信的文件。'),buttons:[tr('取消'),tr('打开')],defaultId:0,cancelId:0});if(!c.response)return
    }
    let msg=await shell.openPath(lib.path(a));if(msg)throw Error(msg)
   }return
@@ -112,15 +130,15 @@ async function call(action,x={}){
   case 'watch':{
    let dir=x.off?'':x.extension?p.join(app.getPath('downloads'),'Reference 采集'):(await choose())[0]
    if(dir===undefined)return
-   if(dir&&(inside(lib.root,dir)||inside(dir,lib.root)))throw Error('监控目录不能与素材库重叠')
+   if(dir&&(inside(lib.root,dir)||inside(dir,lib.root)))throw Error(tr('监控目录不能与素材库重叠'))
    if(x.extension)fs.mkdirSync(dir,{recursive:true})
    lib.settings({...lib.state,watch:dir});watch();return true
   }
   case 'switch':return lock(async()=>{
    let dir=history.includes(x.dir)?x.dir:(await choose())[0];if(!dir)return
    if(x.name)dir=p.join(dir,clean(x.name))
-   if(!x.name&&!fs.existsSync(p.join(dir,'拾集.sqlite')))throw Error('未找到 Reference 素材库，请选择库根目录')
-   if(x.name&&fs.existsSync(dir))throw Error('此名称已存在，请换个名称')
+   if(!x.name&&!fs.existsSync(p.join(dir,'拾集.sqlite')))throw Error(tr('未找到 Reference 素材库，请选择库根目录'))
+   if(x.name&&fs.existsSync(dir))throw Error(tr('此名称已存在，请换个名称'))
    loadLibrary(dir);return true
   })
   case 'window':if(x==='min')win.minimize();if(x==='max')win.isMaximized()?win.unmaximize():win.maximize();if(x==='close')win.close();if(x==='pin')win.setAlwaysOnTop(!win.isAlwaysOnTop());return win&&!win.isDestroyed()&&win.isAlwaysOnTop()
@@ -132,7 +150,7 @@ app.whenReady().then(async()=>{
  const defaultDir=fs.existsSync(p.join(base,'拾集素材库','拾集.sqlite'))?'拾集素材库':'Reference 素材库'
  let initial=testing?p.join(process.env.SHIJI_TEST,'样本库'):process.env.SHIJI_ROOT||p.join(base,defaultDir)
  if(history[0]&&fs.existsSync(p.join(history[0],'拾集.sqlite')))initial=history[0]
- else if(history.length)dialog.showErrorBox('上次的素材库未连接','本次将打开默认库。连接硬盘后，可在左上角重新打开原库。')
+ else if(history.length)dialog.showErrorBox(tr('上次的素材库未连接'),tr('本次将打开默认库。连接硬盘后，可在左上角重新打开原库。'))
  loadLibrary(initial)
  protocol.handle('shelf',async req=>{
   let u=new URL(req.url),a=lib.all.get(u.pathname.slice(1))
@@ -159,6 +177,7 @@ app.whenReady().then(async()=>{
   }catch{return new Response('',{status:404})}
  })
  session.defaultSession.setPermissionRequestHandler((wc,perm,cb)=>cb(false))
+ ipcMain.on('readLanguage',event=>{event.returnValue=I18n.code})
  ipcMain.handle('action',(_,action,data)=>call(action,data))
  ipcMain.on('drag',(event,ids)=>{
   let files=ids.map(id=>lib.all.get(id)).filter(a=>a&&!['exe','bat','cmd','lnk','com','ps1','vbs','scr','msi','url'].includes(a.ext)).map(a=>lib.path(a))
@@ -167,7 +186,7 @@ app.whenReady().then(async()=>{
  win=new BrowserWindow({width:1390,height:888,minWidth:950,minHeight:630,show:false,frame:false,backgroundColor:'#f7f8fb',icon:p.join(__dirname,'icon.png'),webPreferences:{offscreen:testing,preload:p.join(__dirname,'preload.js'),backgroundThrottling:!testing,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}})
  win.webContents.setWindowOpenHandler(()=>({action:'deny'}))
  win.webContents.on('will-navigate',ev=>ev.preventDefault())
- win.on('close',e=>{if(busy){e.preventDefault();send('refresh','文件处理结束后即可退出')}})
+ win.on('close',e=>{if(busy){e.preventDefault();send('refresh',tr('文件处理结束后即可退出'))}})
  if(testing)win.webContents.on('console-message',(ev)=>fs.appendFileSync(p.join(process.env.SHIJI_TEST,'console.log'),JSON.stringify(ev.message)+'\n'))
  await win.loadFile(p.join(__dirname,'index.html'))
  if(testing)await require('../tests/ui')(win,call,lib)

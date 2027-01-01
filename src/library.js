@@ -1,3 +1,4 @@
+const {tr}=require('./i18n')
 const fs=require('node:fs'), f=fs.promises, p=require('node:path'), crypto=require('node:crypto')
 const {DatabaseSync}=require('node:sqlite'), sharp=require('sharp'), {execFile}=require('node:child_process')
 const ff=p.join(__dirname,'node_modules/@ffmpeg-installer/win32-x64/ffmpeg.exe')
@@ -5,7 +6,7 @@ const uuid=()=>crypto.randomUUID()
 const types={image:'jpg jpeg jpe png gif svg webp avif tif tiff bmp ico heic heif jfif apng tga dds exr hdr psd psb raw dng cr2 nef arw jp2',video:'mp4 webm mov m4v mkv avi mpeg mpg flv wmv ts 3gp ogv mxf',audio:'mp3 ogg wav m4a aac flac opus wma aiff mid',font:'ttf otf woff woff2 ttc',pdf:'pdf',model:'glb stl obj',text:'txt md csv json log srt vtt css xml',bookmark:'url'}
 function kind(ext){return Object.keys(types).find(k=>types[k].split(' ').includes(ext))||'file'}
 const uniq=x=>[...new Set(x.filter(Boolean))]
-const clean=s=>String(s).replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').trim().slice(0,130).replace(/[. ]+$/,'').replace(/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i,'_$1$2')||'未命名'
+const clean=s=>String(s).replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').trim().slice(0,130).replace(/[. ]+$/,'').replace(/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i,'_$1$2')||tr('未命名')
 const inside=(parent,child)=>{let r=p.relative(parent,child);return r!=='..'&&!r.startsWith('..'+p.sep)&&!p.isAbsolute(r)}
 function hash(file){return new Promise((ok,no)=>{let h=crypto.createHash('sha256');fs.createReadStream(file).on('error',no).on('data',x=>h.update(x)).on('end',()=>ok(h.digest('hex')))})}
 function run(args){return new Promise(resolve=>execFile(ff,['-nostdin','-hide_banner','-protocol_whitelist','file,pipe',...args],{windowsHide:true,timeout:22000,maxBuffer:1024*1024},(e,out,err)=>resolve(err||'')))}
@@ -65,7 +66,7 @@ class Library{
  }
  close(){this.db.close()}
  path(a,thumb=false){
-  if(!a||!/^[a-f0-9-]{36}$/.test(a.id)||!/^[\w-]{0,24}$/.test(a.ext))throw Error('无效的文件记录')
+  if(!a||!/^[a-f0-9-]{36}$/.test(a.id)||!/^[\w-]{0,24}$/.test(a.ext))throw Error(tr('无效的文件记录'))
   return p.join(this.root,thumb?'预览':'原件',a.id+(thumb?'.webp':a.ext?'.'+a.ext:''))
  }
  save(a){this.db.prepare('INSERT INTO files VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET json=excluded.json').run(a.id,a.hash,JSON.stringify(a));this.all.set(a.id,a)}
@@ -139,7 +140,7 @@ class Library{
       try{
        let m=JSON.parse(await f.readFile(p.join(sub,'metadata.json'),'utf8'))
        let found=(await f.readdir(sub,{withFileTypes:true})).find(x=>x.isFile()&&x.name!=='metadata.json'&&!x.name.includes('_thumbnail.')&&p.extname(x.name).toLowerCase()==='.'+m.ext.toLowerCase())
-       if(!found)throw Error('未找到原件')
+       if(!found)throw Error(tr('未找到原件'))
        jobs.push([p.join(sub,found.name),{name:m.name||p.parse(found.name).name,folders:uniq([dest,...(m.folders||[]).map(x=>map.get(x))]),tags:m.tags||[],rating:m.star||0,note:m.annotation||'',url:m.url||'',added:m.btime||Date.now(),trash:!!m.isDeleted}])
       }catch(e){errors.push(entry.name+' '+e.message)}
      }
@@ -161,7 +162,7 @@ class Library{
   return {ids,duplicates,errors,stopped:stopped()}
  }
  async export(ids,dir,{format,width,quality}={}){
-  if(inside(this.root,dir))throw Error('请选择素材库之外的导出位置')
+  if(inside(this.root,dir))throw Error(tr('请选择素材库之外的导出位置'))
   let count=0,errors=[]
   for(let id of ids){
    let a=this.all.get(id);if(!a)continue

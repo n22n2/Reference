@@ -25,6 +25,7 @@ window.addEventListener('drop',event=>{
  onFiles({paths,missing:files.length-paths.length,folder:event.target.closest?.('.navrow')?.dataset.v||'',url:paths.length?'':url})
 },true)
 contextBridge.exposeInMainWorld('api',{
+ language:ipcRenderer.sendSync('readLanguage'),
  run:(action,data)=>ipcRenderer.invoke('action',action,data),
  onFiles:fn=>{onFiles=fn},
  drag:ids=>ipcRenderer.send('drag',ids),

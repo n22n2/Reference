@@ -1,0 +1,23 @@
+{
+  "appName": {
+    "message": "Reference · Web capture"
+  },
+  "description": {
+    "message": "Right-click to save images, videos, or bookmarks. Click the extension icon to capture the visible page."
+  },
+  "captureTitle": {
+    "message": "Capture the visible page in Reference"
+  },
+  "saveMedia": {
+    "message": "Save media to Reference"
+  },
+  "saveBookmark": {
+    "message": "Save bookmark to Reference"
+  },
+  "capture": {
+    "message": "Capture"
+  },
+  "screenshot": {
+    "message": "Screenshot"
+  }
+}

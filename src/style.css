@@ -238,3 +238,35 @@ footer{height:34px;padding-left:23px;border-top:0}
 }
 #light .transportRow [data-c=pv-turn].active{color:#c8bfff;background:#ac9aff24}
 @media(max-width:1000px){#light .transportRow button{padding:6px}#light .volume input{width:48px}}
+
+/* Allow translated labels to fit narrow windows. */
+.railfoot{gap:2px;padding:9px 10px}
+.railfoot button{padding:7px 6px}
+.railfoot [data-c=language]{margin-left:auto}
+#menu:has([data-c=setLanguage]){width:164px}
+html:not(:lang(zh)) #menu:not(:has([data-c=setLanguage])){width:292px}
+#menu button span{white-space:normal;overflow-wrap:anywhere;text-align:left}
+#menu button svg{flex-shrink:0}
+#info .row:has(.star){gap:2px}
+#info .row:has(.star) button{padding:3px;min-width:0}
+#info .row:has(.star) .star{padding:1px}
+#info .row:has([data-c=export]) button{padding:6px 5px;gap:4px}
+#info .row:has([data-c=export]){gap:1px}
+#info .row:has([data-c=export]) svg{flex:none}
+@media(max-width:1130px){#info .row:has([data-c=export]) button{font-size:12px}}
+#info button:not(.star),dialog .actions button{white-space:normal;overflow-wrap:anywhere}
+dialog .pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+dialog .prop kbd{flex-shrink:0}
+dialog .actions{flex-wrap:wrap}
+html:lang(ja) body{font-family:"Segoe UI","Yu Gothic UI",sans-serif}
+html:lang(ko) body{font-family:"Segoe UI","Malgun Gothic",sans-serif}
+html:lang(ru) #rail,html:lang(ja) #rail,html:lang(ko) #rail{width:222px}
+html:lang(en) #rail{width:206px}
+@media(max-width:1080px){
+ html:not(:lang(zh)) #light #controls.transport{padding:0 10px}
+ html:not(:lang(zh)) #light .transportRow button{gap:4px;padding:5px}
+ html:not(:lang(zh)) .transportRow .volume input{width:44px}
+}
+
+dialog:has(#language) .actions{position:sticky;bottom:-22px;background:var(--bg);padding:12px 0;margin-bottom:-12px;border-top:1px solid var(--line)}
+#menu:has([data-c=setLanguage]) button{padding-block:9px}

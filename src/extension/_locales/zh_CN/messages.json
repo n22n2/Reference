@@ -1,0 +1,23 @@
+{
+  "appName": {
+    "message": "Reference · 网页采集"
+  },
+  "description": {
+    "message": "右键保存网页图片、视频或书签，点击扩展图标保存当前可见区域。"
+  },
+  "captureTitle": {
+    "message": "截取当前网页可见区域到 Reference"
+  },
+  "saveMedia": {
+    "message": "保存素材到 Reference"
+  },
+  "saveBookmark": {
+    "message": "保存书签到 Reference"
+  },
+  "capture": {
+    "message": "采集"
+  },
+  "screenshot": {
+    "message": "网页截图"
+  }
+}

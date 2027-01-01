@@ -24,20 +24,20 @@ function videoPlayer(v,stage,controls,mark,fallback){
  plane.append(video,overlay)
  stage.append(plane)
  controls.classList.add('transport')
- controls.innerHTML='<div id="timeline" role="slider" tabindex="0" aria-label="视频进度，左右方向键逐帧，按住 Shift 精细拖动" aria-valuemin="0"><div class="track"><div class="played"></div><div class="region" hidden></div><div class="ticks"></div><div class="knob"></div></div><div class="bubble" hidden></div></div>'+
- '<div class="transportRow">'+pbtn('pause','play','','播放 / 暂停　空格')+
- pbtn('back','step-back','','上一帧　←')+pbtn('forward','step-forward','','下一帧　→')+
+ controls.innerHTML='<div id="timeline" role="slider" tabindex="0" aria-label="'+esc(tr('视频进度，左右方向键逐帧，按住 Shift 精细拖动'))+'" aria-valuemin="0"><div class="track"><div class="played"></div><div class="region" hidden></div><div class="ticks"></div><div class="knob"></div></div><div class="bubble" hidden></div></div>'+
+ '<div class="transportRow">'+pbtn('pause','play','',tr('播放 / 暂停　空格'))+
+ pbtn('back','step-back','',tr('上一帧　←'))+pbtn('forward','step-forward','',tr('下一帧　→'))+
  '<div class="timing"><span id="clock"></span><span class="totalTime"></span><span id="frameNo"></span></div><div class="grow"></div><small class="cacheHint"></small>'+
- '<div class="volume">'+pbtn('mute','volume-2','','静音　M')+'<input id="volume" type="range" min="0" max="1" step=".01" aria-label="音量"></div>'+
- '<select id="speed" title="播放速度">'+[.1,.25,.5,.75,1,1.5,2,3].map(x=>'<option '+(x===1?'selected':'')+' value="'+x+'">'+x+'×</option>').join('')+'</select>'+
- pbtn('range','repeat','','区间循环　I / O')+pbtn('timeMark','bookmark-plus','','标注当前帧')+
- pbtn('turn','rotate-cw','旋转','顺时针 90°　R / 逆时针　Shift + R')+
- pbtn('frame','camera','截帧','按当前方向截帧入库　S')+pbtn('focus','maximize','','专注模式　双击画面')+'</div>'
+ '<div class="volume">'+pbtn('mute','volume-2','',tr('静音　M'))+'<input id="volume" type="range" min="0" max="1" step=".01" aria-label="'+esc(tr('音量'))+'"></div>'+
+ '<select id="speed" title="'+esc(tr('播放速度'))+'">'+[.1,.25,.5,.75,1,1.5,2,3].map(x=>'<option '+(x===1?'selected':'')+' value="'+x+'">'+x+'×</option>').join('')+'</select>'+
+ pbtn('range','repeat','',tr('区间循环　I / O'))+pbtn('timeMark','bookmark-plus','',tr('标注当前帧'))+
+ pbtn('turn','rotate-cw',tr('旋转'),tr('顺时针 90°　R / 逆时针　Shift + R'))+
+ pbtn('frame','camera',tr('截帧'),tr('按当前方向截帧入库　S'))+pbtn('focus','maximize','',tr('专注模式　双击画面'))+'</div>'
  function setRotation(angle){
   plane.dataset.angle=angle
   const button=$('[data-c=pv-turn]',controls)
   button.classList.toggle('active',angle!==0)
-  button.title='当前 '+angle+'°　顺时针 R / 逆时针 Shift + R'
+  button.title=tr('当前 {0}°　顺时针 R / 逆时针 Shift + R',angle)
  }
  setRotation(videoAngle(a))
  const line=$('#timeline'),knob=$('.knob'),bubble=$('.bubble'),clock=$('#clock'),elapsed=$('.played'),count=$('#frameNo'),region=$('.region'),hint=$('.cacheHint')
@@ -52,7 +52,7 @@ function videoPlayer(v,stage,controls,mark,fallback){
   elapsed.style.width=pc;knob.style.left=pc
   clock.textContent=stamp(t)
   let i=points.length?frameAt(points,t):Math.floor(t*rate+.0001)
-  count.textContent=points.length?'第 '+(i+1)+' 帧':''
+  count.textContent=points.length?tr('第 {0} 帧',i+1):''
   line.setAttribute('aria-valuenow',t.toFixed(3))
   line.setAttribute('aria-valuetext',stamp(t))
  }
@@ -87,7 +87,7 @@ function videoPlayer(v,stage,controls,mark,fallback){
    if(r.done&&!r.available)pts=[]
    if(!drag)syncClock(video.currentTime)
    if(r.done){hint.textContent='';return}
-   hint.textContent='原尺寸缓存 '+Math.min(99,Math.round(100*(pts.at(-1)||0)/(duration||1)))+'%'
+   hint.textContent=tr('原尺寸缓存')+' '+Math.min(99,Math.round(100*(pts.at(-1)||0)/(duration||1)))+'%'
    pollTimer=setTimeout(poll,135)
   }catch{hint.textContent=''}
  }
@@ -142,7 +142,7 @@ function videoPlayer(v,stage,controls,mark,fallback){
    await decoder.flush()
    const image=lane.image
    if(cleaned||revision!==token||seq<=displayed)return
-   if(!image||image.displayWidth!==video.videoWidth||image.displayHeight!==video.videoHeight)throw Error('原始尺寸不匹配')
+   if(!image||image.displayWidth!==video.videoWidth||image.displayHeight!==video.videoHeight)throw Error(tr('原始尺寸不匹配'))
    if(overlay.width!==image.displayWidth||overlay.height!==image.displayHeight){
     overlay.width=image.displayWidth;overlay.height=image.displayHeight
    }
@@ -308,12 +308,12 @@ function videoPlayer(v,stage,controls,mark,fallback){
  }
  light.onpointermove=wake
  function loop(c){
-  if(c==='a'){v.start=video.currentTime;v.end=null;toast('循环起点 '+stamp(v.start)+'　按 O 设置终点')}
+  if(c==='a'){v.start=video.currentTime;v.end=null;toast(tr('循环起点 {0}　按 O 设置终点',stamp(v.start)))}
   if(c==='b'){
-   if(video.currentTime<=(v.start||0))return toast('终点应在起点之后')
+   if(video.currentTime<=(v.start||0))return toast(tr('终点应在起点之后'))
    v.start??=0;v.end=video.currentTime;seek(v.start,true);video.play().catch(()=>{})
   }
-  if(c==='reset'){v.start=v.end=null;toast('已清除循环区间')}
+  if(c==='reset'){v.start=v.end=null;toast(tr('已清除循环区间'))}
   loopUI()
  }
  v.player={step,seek,toggle,ticks,focus,loop,setRotation,mute:()=>{video.muted=!video.muted;if(!video.volume){video.volume=.8;video.muted=false}sound()},

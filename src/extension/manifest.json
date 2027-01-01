@@ -1,7 +1,18 @@
 {
- "manifest_version":3,"name":"Reference · 网页采集","version":"1.0.0",
- "description":"右键保存网页图片、视频或书签，点击扩展图标保存当前可见区域。",
- "permissions":["downloads","contextMenus","activeTab"],
- "action":{"default_title":"截取当前网页可见区域到 Reference"},
- "background":{"service_worker":"worker.js"}
+  "manifest_version": 3,
+  "name": "__MSG_appName__",
+  "version": "1.1.0",
+  "description": "__MSG_description__",
+  "permissions": [
+    "downloads",
+    "contextMenus",
+    "activeTab"
+  ],
+  "action": {
+    "default_title": "__MSG_captureTitle__"
+  },
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "default_locale": "en"
 }

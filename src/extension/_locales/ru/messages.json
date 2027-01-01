@@ -1,0 +1,23 @@
+{
+  "appName": {
+    "message": "Reference · Сбор из браузера"
+  },
+  "description": {
+    "message": "Сохраняйте изображения, видео и закладки через контекстное меню. Нажмите значок для снимка видимой области."
+  },
+  "captureTitle": {
+    "message": "Сохранить снимок страницы в Reference"
+  },
+  "saveMedia": {
+    "message": "Сохранить материал в Reference"
+  },
+  "saveBookmark": {
+    "message": "Добавить закладку в Reference"
+  },
+  "capture": {
+    "message": "Материал"
+  },
+  "screenshot": {
+    "message": "Снимок"
+  }
+}
