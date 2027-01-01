@@ -1,8 +1,17 @@
 # Reference
 
+[![Reference — A local library for images and motion studies](docs/media/social.jpg)](https://n22n2.github.io/Reference/)
+
+[![Download Reference for Windows x64](docs/media/download.svg)](https://github.com/n22n2/Reference/releases/download/v1.4.1/Reference-1.4.1-windows-x64.zip)
+
+[Website](https://n22n2.github.io/Reference/) · [All releases](https://github.com/n22n2/Reference/releases) · [SHA-256](https://github.com/n22n2/Reference/releases/download/v1.4.1/SHA256SUMS.txt) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
+
+
 [English](#english) · [简体中文](#简体中文) · [Русский](#русский) · [한국어](#한국어) · [日本語](#日本語)
 
 ## English
+
+[Download for Windows 10/11 x64](https://github.com/n22n2/Reference/releases/download/v1.4.1/Reference-1.4.1-windows-x64.zip) · Extract the entire ZIP into a new folder and open **Reference.exe**. No Node.js required. The build is unsigned. Verify SHA-256 before use. If antivirus software raises an alert, stop and investigate.
 
 Reference is a local media library for designers on Windows. Keep clips, storyboards, and images together, study motion frame by frame, and organize references by project and tag.
 
@@ -15,6 +24,14 @@ Reference is a local media library for designers on Windows. Keep clips, storybo
 - Press **R** to rotate a video clockwise or **Shift + R** to rotate it counterclockwise. Thumbnails, previews, and new frame captures follow the rotation. The original file stays unchanged.
 - Zoom, mirror, sample colors, and annotate images. Filter by color, tag, rating, or resolution.
 - Save web references with the optional Chrome or Edge extension. Folder monitoring is off by default.
+
+### Inside Reference
+
+![Library with motion studies, environments and lighting references](docs/media/library.webp)
+
+![Scrubbing back and forth in the video preview](docs/media/scrub.gif)
+
+[Play the full-size demo](https://n22n2.github.io/Reference/) · [Light theme](docs/media/light.webp)
 
 ### Run from source
 
@@ -37,7 +54,7 @@ npm run build
 
 Tests run in temporary folders using the app icon, a generated video, and silent audio. They cover imports, duplicate detection, folders, language switching, rotation, drag and drop, and frame seeking. They do not read your personal library.
 
-Open `Reference.exe` in `发布版/Reference/`. Keep all the files in that folder together. This repository distributes source code. The build script bundles third-party components locally.
+Open `Reference.exe` in `发布版/Reference/`. Keep all the files in that folder together. The official ZIP uses [a separate FFmpeg build](build/MEDIA.md). See [third-party notices](THIRD_PARTY_NOTICES.md).
 
 ### Data and privacy
 
@@ -52,6 +69,8 @@ The original code is available under the [MIT License](LICENSE). Electron, Sharp
 ---
 
 ## 简体中文
+
+[下载 Windows 10/11 x64 免安装版](https://github.com/n22n2/Reference/releases/download/v1.4.1/Reference-1.4.1-windows-x64.zip) · 完整解压到新文件夹，打开 **Reference.exe** 即可，无需安装 Node.js。此版未签名，请先核对 SHA-256。如遇安全软件报警，请停止运行并核查。
 
 轻量的 Windows 本地设计参考库。把短片、分镜和图片放在一起，逐帧看动作，按项目和标签整理参考。
 
@@ -86,7 +105,7 @@ npm run build
 
 测试使用临时目录、程序图标和 FFmpeg 生成的测试视频及静音音频，覆盖导入、去重、分类、语言切换、旋转、拖拽与逐帧定位。测试不会读取个人素材库。
 
-构建结果位于 `发布版/Reference/`。运行 `Reference.exe` 时请保留旁边的所有文件。此仓库仅提供源码，执行构建命令会在本地打包第三方运行库。
+构建结果位于 `发布版/Reference/`。运行 `Reference.exe` 时请保留旁边的所有文件。官方 ZIP 使用[独立构建的 FFmpeg](build/MEDIA.md)，详见[第三方许可](THIRD_PARTY_NOTICES.md)。
 
 ### 数据与隐私
 
@@ -101,6 +120,8 @@ npm run build
 ---
 
 ## Русский
+
+[Скачать для Windows 10/11 x64](https://github.com/n22n2/Reference/releases/download/v1.4.1/Reference-1.4.1-windows-x64.zip) · Распакуйте весь ZIP в новую папку и запустите **Reference.exe**. Node.js не нужен. Сборка без цифровой подписи. Проверьте SHA-256. При предупреждении антивируса остановитесь и проверьте файл.
 
 Reference — локальная библиотека для дизайнеров под Windows. Храните видео, раскадровки и изображения по проектам, добавляйте теги и изучайте движение по кадрам.
 
@@ -145,6 +166,8 @@ npm run build
 
 ## 한국어
 
+[Windows 10/11 x64 다운로드](https://github.com/n22n2/Reference/releases/download/v1.4.1/Reference-1.4.1-windows-x64.zip) · 새 폴더에 ZIP 전체를 풀고 **Reference.exe**를 실행하세요. Node.js는 필요 없습니다. 서명되지 않은 버전이므로 SHA-256을 확인하고 백신 경고가 뜨면 실행을 중지하세요.
+
 Reference는 디자이너를 위한 Windows 로컬 자료 라이브러리입니다. 영상, 스토리보드, 이미지를 프로젝트와 태그로 정리하고 움직임을 프레임 단위로 살펴보세요.
 
 **언어 변경**　왼쪽 아래 지구본을 눌러 **한국어**를 선택하거나 **설정 → 언어 → 저장**을 이용하세요. 다시 실행해도 선택한 언어가 유지됩니다. 폴더 이름, 태그, 메모는 바뀌지 않습니다.
@@ -187,6 +210,8 @@ npm run build
 ---
 
 ## 日本語
+
+[Windows 10/11 x64 版をダウンロード](https://github.com/n22n2/Reference/releases/download/v1.4.1/Reference-1.4.1-windows-x64.zip) · 新しいフォルダーに ZIP 全体を展開して **Reference.exe** を起動します。Node.js は不要です。未署名のため、SHA-256 を確認してください。ウイルス対策ソフトの警告が出たら実行を中止してください。
 
 Reference は Windows で使えるデザイナー向けのローカル資料ライブラリです。動画、絵コンテ、画像をプロジェクトやタグで整理し、動きを 1 フレームずつ確認できます。
 

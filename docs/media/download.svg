@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="326" height="54" viewBox="0 0 326 54">
+  <rect width="326" height="54" rx="12" fill="#6341d6"/>
+  <path stroke="white" stroke-width="2" fill="none" d="M28 16v15m-6-6 6 6 6-6M18 31v6h20v-6"/>
+  <text x="52" y="33" font-size="17" font-weight="600" font-family="Segoe UI,Arial,sans-serif" fill="white">Download for Windows x64</text>
+  <text x="282" y="33" font-size="14" font-family="Arial,sans-serif" fill="#e7e0ff">ZIP</text>
+</svg>
