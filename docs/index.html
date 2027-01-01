@@ -38,8 +38,12 @@
       <small data-i="3">Free & open source · ZIP · 135 MiB</small>
     </div>
     <figure>
-      <video muted playsinline loop controls preload="metadata" poster="media/player.webp" width="1430" height="960" src="media/demo.mp4" aria-labelledby="caption"></video>
-      <figcaption data-i="4" id="caption">Watch the timeline in action · 4 seconds</figcaption>
+      <video id="film" playsinline controls preload="metadata" poster="media/film.jpg" width="1920" height="1080" src="media/reference.mp4" aria-labelledby="caption">
+        <track kind="subtitles" srclang="ru" label="Русский" src="media/film-ru.vtt">
+        <track kind="subtitles" srclang="ko" label="한국어" src="media/film-ko.vtt">
+        <track kind="subtitles" srclang="ja" label="日本語" src="media/film-ja.vtt">
+      </video>
+      <figcaption data-i="4" id="caption">Reference product film · 30 seconds</figcaption>
     </figure>
   </section>
   <section class="library">

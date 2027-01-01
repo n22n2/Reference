@@ -1,6 +1,8 @@
 # Reference
 
-[![Reference — A local library for images and motion studies](docs/media/social.jpg)](https://n22n2.github.io/Reference/)
+[![Watch the Reference product film • 30 seconds](docs/media/film.jpg)](https://n22n2.github.io/Reference/#film)
+
+[▶ Watch the film · 观看宣传片 · Смотреть видео · 영상 보기 · 動画を見る](https://n22n2.github.io/Reference/#film) · [MP4 / 1080p](https://n22n2.github.io/Reference/media/reference.mp4)
 
 [![Download Reference for Windows x64](docs/media/download.svg)](https://github.com/n22n2/Reference/releases/download/v1.4.1/Reference-1.4.1-windows-x64.zip)
 
@@ -31,7 +33,7 @@ Reference is a local media library for designers on Windows. Keep clips, storybo
 
 ![Scrubbing back and forth in the video preview](docs/media/scrub.gif)
 
-[Play the full-size demo](https://n22n2.github.io/Reference/) · [Light theme](docs/media/light.webp)
+[Play the 4-second timeline demo](https://n22n2.github.io/Reference/media/demo.mp4) · [Light theme](docs/media/light.webp)
 
 ### Run from source
 
@@ -61,6 +63,8 @@ Open `Reference.exe` in `发布版/Reference/`. Keep all the files in that folde
 No account is required. Reference stores copies of your files, folders, tags, and preview cache on your computer. Importing from a URL connects to that site. See the [English user guide](使用说明.md#english) for backups, shortcuts, and video cache limits.
 
 Keep your library and exports outside the project folder. Before reporting an issue, remove usernames, filenames, source URLs, and local paths from logs and screenshots.
+
+The [30-second film](https://n22n2.github.io/Reference/#film) uses real application captures with example media. Dreamina Seedance 2.5 generated the glass sequences and soundtrack. English and Chinese titles appear in the film. Russian, Korean and Japanese subtitles are available on the website.
 
 ### License
 
