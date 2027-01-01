@@ -1,0 +1,17 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>Reference · 设计参考</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' shelf: data: blob:; object-src 'none'; script-src 'self' 'sha256-3n1ASHUKRvZ05lq7Rb9knBmOcLhVo3SepAyh/ROlhwA='; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:">
+<link rel="stylesheet" href="style.css"><script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script></head>
+<body><aside id="rail">
+<div id="brand"><img src="brand.svg"><strong>Reference</strong><button data-c="library" id="lib"></button></div>
+<div id="nav"></div><div id="utility"></div><div class="railfoot"><button data-c="settings" title="设置"><i data-lucide="settings-2"></i>设置</button><button data-c="help" title="快捷键和帮助"><i data-lucide="circle-help"></i></button></div>
+</aside>
+<main><header><button data-c="sidebar" title="显示或隐藏侧边栏"><i data-lucide="panel-left"></i></button><button data-c="prev" id="prev" title="后退"><i data-lucide="chevron-left"></i></button><button data-c="next" id="next" title="前进"><i data-lucide="chevron-right"></i></button>
+<div id="searchBox"><i data-lucide="search"></i><input placeholder="搜索参考素材" id="search"><kbd>Ctrl K</kbd><button data-c="clear" hidden>×</button></div>
+<div class="split"><button data-c="files"><i data-lucide="plus"></i>导入</button><button data-c="collect" title="更多采集方式"><i data-lucide="chevron-down"></i></button></div>
+<div id="window"><button data-c="pin" title="窗口置顶"><i data-lucide="pin"></i></button><button data-c="min"><i data-lucide="minus"></i></button><button data-c="max"><i data-lucide="square"></i></button><button data-c="close"><i data-lucide="x"></i></button></div></header>
+<div id="tools"><h2></h2><span id="total"></span><div class="grow"></div><button data-c="filter"><i data-lucide="list-filter"></i>筛选</button><button data-c="sort" title="排序"><i data-lucide="arrow-down-wide-narrow"></i></button><button data-c="layout" title="切换视图"><i data-lucide="layout-grid"></i></button><button data-c="inspect" title="素材信息　Tab"><i data-lucide="panel-right"></i></button></div>
+<div id="conditions" hidden></div><div id="area"><div id="scroll"><div id="view"></div></div><aside id="info" hidden></aside></div>
+<div id="progress" hidden><progress></progress><span></span><button data-c="cancel">取消</button></div>
+<footer><span id="status"></span><div class="grow"></div><button data-c="smaller"><i data-lucide="minus"></i></button><input id="size" type="range" min="115" max="410"><button data-c="bigger"><i data-lucide="plus"></i></button></footer>
+</main><div id="light" hidden></div><div id="menu" hidden></div><dialog></dialog><div id="toast" hidden></div><div id="drop" hidden>松开鼠标，复制到素材库</div>
+<script src="node_modules/lucide/dist/umd/lucide.min.js"></script><script src="app.js"></script><script src="video.js"></script><script src="preview.js"></script></body></html>

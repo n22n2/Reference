@@ -1,0 +1,24 @@
+# Keep local data and build artifacts out of Git by default.
+*
+!/.gitignore
+!/README.md
+!/LICENSE
+!/使用说明.md
+!/package.json
+!/package-lock.json
+!/build/
+!/build/package.js
+!/build/icon.js
+!/src/
+!/src/*.js
+!/src/style.css
+!/src/index.html
+!/src/brand.svg
+!/src/empty.svg
+!/src/package.json
+!/src/package-lock.json
+!/src/extension/
+!/src/extension/manifest.json
+!/src/extension/worker.js
+!/tests/
+!/tests/*.js

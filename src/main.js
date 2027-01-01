@@ -1,0 +1,177 @@
+const {app,BrowserWindow,ipcMain,dialog,shell,clipboard,nativeImage,protocol,net,screen,desktopCapturer,session}=require('electron')
+const {Library,inside,clean}=require('./library')
+const scrub=require('./scrub')
+const fs=require('node:fs'), p=require('node:path'),{pathToFileURL}=require('node:url'),chokidar=require('chokidar')
+app.setName('Reference')
+app.setAppUserModelId('com.shiji.assets')
+const testing=!!process.env.SHIJI_TEST
+// Keep the existing profile and Chromium preferences across the product rename.
+const legacyProfile=p.join(app.getPath('appData'),'拾集')
+const profile=testing?process.env.SHIJI_TEST:fs.existsSync(p.join(legacyProfile,'config.json'))?legacyProfile:app.getPath('userData')
+app.setPath('userData',profile)
+app.setPath('sessionData',profile)
+const conf=p.join(app.getPath('userData'),'config.json')
+let win,lib,watcher,busy=false,cancel=false,history=[]
+if(!app.requestSingleInstanceLock())app.quit()
+app.on('second-instance',()=>{win?.show();win?.focus()})
+protocol.registerSchemesAsPrivileged([{scheme:'shelf',privileges:{standard:true,secure:true,supportFetchAPI:true,stream:true,corsEnabled:true}}])
+function loadLibrary(dir){
+ const fresh=new Library(dir,async src=>(await nativeImage.createThumbnailFromPath(src,{width:600,height:600})).toPNG())
+ watcher?.close()
+ scrub.stop();lib?.close();lib=fresh
+ history=[dir,...history.filter(x=>x!==dir&&fs.existsSync(x))].slice(0,12)
+ fs.writeFileSync(conf,JSON.stringify(history))
+ watch()
+}
+function watch(){
+ watcher?.close()
+ let dir=lib.state.watch
+ if(!dir||!fs.existsSync(dir)||inside(lib.root,dir)||inside(dir,lib.root))return
+ let here=lib
+ watcher=chokidar.watch(dir,{ignoreInitial:true,awaitWriteFinish:true,followSymlinks:false,ignored:/(^|[/\\])\.|(\.crdownload|\.part|\.tmp)$/i}).on('add',async file=>{
+  while(busy)await new Promise(r=>setTimeout(r,500))
+  if(here!==lib||lib.state.watch!==dir)return
+  try{await lock(()=>lib.add(file,{folders:[lib.folder('自动收集')]}));send('refresh','已自动收集 '+p.basename(file))}catch(e){send('refresh',e.message)}
+ }).on('error',e=>send('refresh','监控失败 '+e.message))
+}
+function send(event,x){if(win&&!win.isDestroyed())win.webContents.send(event,x)}
+async function lock(fn){
+ if(busy)throw Error('正在处理文件，请稍候')
+ busy=true;cancel=false
+ try{return await fn()}finally{busy=false}
+}
+async function choose(folder=true,multi=false){
+ let r=await dialog.showOpenDialog(win,{properties:[folder?'openDirectory':'openFile',...(multi?['multiSelections']:[])]})
+ return r.filePaths
+}
+function web(url){
+ let u=new URL(url)
+ if(!['http:','https:'].includes(u.protocol))throw Error('请输入有效的网页地址')
+ return u.href
+}
+async function capture(){
+ let display=screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
+ win.hide()
+ try{
+  await new Promise(r=>setTimeout(r,350))
+  let {size,scaleFactor}=display
+  let screens=await desktopCapturer.getSources({types:['screen'],thumbnailSize:{width:Math.round(size.width*scaleFactor),height:Math.round(size.height*scaleFactor)}})
+  return (screens.find(x=>x.display_id===String(display.id))||screens[0]).thumbnail.toDataURL()
+ }finally{win.show()}
+}
+async function call(action,x={}){
+ let a=lib.all.get(x.id)
+ switch(action){
+  case 'scrubStart':return scrub.start(lib,a)
+  case 'scrubState':return scrub.state(x.id,x.known,x.hasTimes)
+  case 'snapshot':return {...lib.snapshot(),history,extension:p.join(__dirname,'extension'),download:p.join(app.getPath('downloads'),'Reference 采集')}
+  case 'edit':return lib.edit(x)
+  case 'purge':return lock(()=>{scrub.purge(lib,x);return lib.purge(x)})
+  case 'settings':lib.settings({...lib.state,folders:x.folders,smart:x.smart,groups:x.groups});return true
+  case 'cancel':cancel=true;return
+  case 'import':return lock(async()=>{
+   let paths=x.paths||await choose(x.dir,true)
+   if(!paths.length)return
+   return lib.ingest(paths,x.parent,s=>send('progress',s),()=>cancel)
+  })
+  case 'export':return lock(async()=>{let [dir]=await choose();if(dir)return lib.export(x.ids,dir,x)})
+  case 'clipboard':{
+   let img=clipboard.readImage()
+   if(img.isEmpty())return {text:clipboard.readText()}
+   return lock(()=>lib.add('剪贴板 '+Date.now()+'.png',{folders:x.parent?[x.parent]:[]},img.toPNG()))
+  }
+  case 'copy':if(x.text!=null)clipboard.writeText(x.text);else if(a){
+   let img=nativeImage.createFromPath(lib.path(a))
+   if(img.isEmpty())img=nativeImage.createFromBuffer(await require('sharp')(lib.path(a)).rotate().png().toBuffer())
+   clipboard.writeImage(img)
+  }return
+  case 'capture':return capture()
+  case 'frame':return lock(()=>lib.add(clean(x.name)+'.png',{folders:x.folders||[]},Buffer.from(x.data.split(',')[1],'base64')))
+  case 'web':return shell.openExternal(web(x.url))
+  case 'link':return lock(async()=>{
+   let url=web(x.url),title=clean(x.name||new URL(url).hostname),meta={url,folders:x.parent?[x.parent]:[]}
+   if(x.image){
+    let r=await fetch(url,{signal:AbortSignal.timeout(30000)})
+    let ext=r.headers.get('content-type')?.match(/^image\/(png|jpe?g|webp|gif|avif|svg\+xml|bmp)/i)?.[1]
+    if(!r.ok||!ext)throw Error('无法下载，请使用图片直链')
+    let chunks=[],n=0
+    for await(let part of r.body){n+=part.length;if(n>104857600)throw Error('图片超过 100 MB');chunks.push(part)}
+    return lib.add(title+'.'+ext.split('+')[0],meta,Buffer.concat(chunks))
+   }
+   return lib.add(title+'.url',meta,Buffer.from('[InternetShortcut]\r\nURL='+url+'\r\n'))
+  })
+  case 'file':if(a){
+   if(a.kind==='bookmark')return shell.openExternal(web(a.url))
+   if(x.show)return shell.showItemInFolder(lib.path(a))
+   if(!['image','font','audio','video','pdf'].includes(a.kind)){
+    let c=await dialog.showMessageBox(win,{type:'warning',message:'确认使用系统程序打开 “'+a.name+'.'+a.ext+'”？',detail:'请仅打开来源可信的文件。',buttons:['取消','打开'],defaultId:0,cancelId:0});if(!c.response)return
+   }
+   let msg=await shell.openPath(lib.path(a));if(msg)throw Error(msg)
+  }return
+  case 'root':return shell.openPath(x.extension?p.join(__dirname,'extension'):lib.root)
+  case 'watch':{
+   let dir=x.off?'':x.extension?p.join(app.getPath('downloads'),'Reference 采集'):(await choose())[0]
+   if(dir===undefined)return
+   if(dir&&(inside(lib.root,dir)||inside(dir,lib.root)))throw Error('监控目录不能与素材库重叠')
+   if(x.extension)fs.mkdirSync(dir,{recursive:true})
+   lib.settings({...lib.state,watch:dir});watch();return true
+  }
+  case 'switch':return lock(async()=>{
+   let dir=history.includes(x.dir)?x.dir:(await choose())[0];if(!dir)return
+   if(x.name)dir=p.join(dir,clean(x.name))
+   if(!x.name&&!fs.existsSync(p.join(dir,'拾集.sqlite')))throw Error('未找到 Reference 素材库，请选择库根目录')
+   if(x.name&&fs.existsSync(dir))throw Error('此名称已存在，请换个名称')
+   loadLibrary(dir);return true
+  })
+  case 'window':if(x==='min')win.minimize();if(x==='max')win.isMaximized()?win.unmaximize():win.maximize();if(x==='close')win.close();if(x==='pin')win.setAlwaysOnTop(!win.isAlwaysOnTop());return win&&!win.isDestroyed()&&win.isAlwaysOnTop()
+ }
+}
+app.whenReady().then(async()=>{
+ try{history=JSON.parse(fs.readFileSync(conf,'utf8'))}catch{}
+ const base=fs.existsSync('E:\\')?'E:\\':app.getPath('pictures')
+ const defaultDir=fs.existsSync(p.join(base,'拾集素材库','拾集.sqlite'))?'拾集素材库':'Reference 素材库'
+ let initial=testing?p.join(process.env.SHIJI_TEST,'样本库'):process.env.SHIJI_ROOT||p.join(base,defaultDir)
+ if(history[0]&&fs.existsSync(p.join(history[0],'拾集.sqlite')))initial=history[0]
+ else if(history.length)dialog.showErrorBox('上次的素材库未连接','本次将打开默认库。连接硬盘后，可在左上角重新打开原库。')
+ loadLibrary(initial)
+ protocol.handle('shelf',async req=>{
+  let u=new URL(req.url),a=lib.all.get(u.pathname.slice(1))
+  if(!a)return new Response('',{status:404})
+  try{
+   if(u.hostname==='scrub'){
+    const data=await scrub.read(a.id,Number(u.searchParams.get('frame')))
+    if(!data)return new Response(null,{status:404,headers:{'Access-Control-Allow-Origin':'*'}})
+    return new Response(data.buffer,{headers:{'Content-Type':'application/octet-stream','Access-Control-Allow-Origin':'*','Cache-Control':'no-store'}})
+   }
+   if(u.hostname==='file'&&['video','audio'].includes(a.kind)){
+    const file=lib.path(a),size=fs.statSync(file).size
+    const match=/^bytes=(\d+)-(\d*)$/.exec(req.headers.get('Range')||'')
+    const start=match?Number(match[1]):0,end=match?.[2]?Math.min(size-1,+match[2]):size-1
+    if(start>end||start>=size)return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+size}})
+    const types={m4v:'video/mp4',mov:'video/quicktime',mp3:'audio/mpeg',m4a:'audio/mp4',mkv:'video/x-matroska',ogv:'video/ogg'}
+    const headers={'Content-Type':types[a.ext]||a.kind+'/'+a.ext,'Accept-Ranges':'bytes','Access-Control-Allow-Origin':'*','Content-Length':String(end-start+1)}
+    if(match)headers['Content-Range']='bytes '+start+'-'+end+'/'+size
+    const body=req.method==='HEAD'?null:require('node:stream').Readable.toWeb(fs.createReadStream(file,{start,end,highWaterMark:256*1024}),{strategy:{highWaterMark:2}})
+    return new Response(body,{status:match?206:200,headers})
+   }
+   let res=await net.fetch(pathToFileURL(lib.path(a,u.hostname==='thumb')).href,{headers:req.headers})
+   return new Response(res.body,{status:res.status,headers:{...Object.fromEntries(res.headers),'Access-Control-Allow-Origin':'*','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; img-src data:"}})
+  }catch{return new Response('',{status:404})}
+ })
+ session.defaultSession.setPermissionRequestHandler((wc,perm,cb)=>cb(false))
+ ipcMain.handle('action',(_,action,data)=>call(action,data))
+ ipcMain.on('drag',(event,ids)=>{
+  let files=ids.map(id=>lib.all.get(id)).filter(a=>a&&!['exe','bat','cmd','lnk','com','ps1','vbs','scr','msi','url'].includes(a.ext)).map(a=>lib.path(a))
+  if(files.length)event.sender.startDrag({files,file:files[0],icon:nativeImage.createFromPath(p.join(__dirname,'icon.png')).resize({width:48})})
+ })
+ win=new BrowserWindow({width:1390,height:888,minWidth:950,minHeight:630,show:false,frame:false,backgroundColor:'#f7f8fb',icon:p.join(__dirname,'icon.png'),webPreferences:{offscreen:testing,preload:p.join(__dirname,'preload.js'),backgroundThrottling:!testing,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true}})
+ win.webContents.setWindowOpenHandler(()=>({action:'deny'}))
+ win.webContents.on('will-navigate',ev=>ev.preventDefault())
+ win.on('close',e=>{if(busy){e.preventDefault();send('refresh','文件处理结束后即可退出')}})
+ if(testing)win.webContents.on('console-message',(ev)=>fs.appendFileSync(p.join(process.env.SHIJI_TEST,'console.log'),JSON.stringify(ev.message)+'\n'))
+ await win.loadFile(p.join(__dirname,'index.html'))
+ if(testing)await require('../tests/ui')(win,call,lib)
+ else win.show()
+}).catch(e=>{if(testing)fs.writeFileSync(p.join(process.env.SHIJI_TEST,'failed.txt'),e.stack);else dialog.showErrorBox('Reference',e.message);app.exit(1)})
+app.on('window-all-closed',()=>app.quit())
+app.on('will-quit',()=>{scrub.stop();watcher?.close();lib?.close()})

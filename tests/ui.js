@@ -1,0 +1,24 @@
+const {app}=require('electron'),fs=require('node:fs'),p=require('node:path'),assert=require('node:assert/strict')
+module.exports=async(win,call,lib)=>{
+ const dir=process.env.SHIJI_TEST,wait=ms=>new Promise(r=>setTimeout(r,ms))
+ const snap=async name=>{
+  await wait(500)
+  fs.writeFileSync(p.join(dir,name+'.png'),(await win.webContents.capturePage()).toPNG())
+ }
+ await wait(600)
+ assert.equal(win.getTitle(),'Reference · 设计参考')
+ assert.equal(lib.all.size,0)
+ switch(process.env.REFERENCE_SUITE){
+  case 'drop': await require('./drop')(win,lib);break
+  case 'rotation': await require('./rotation')(win,lib,call,snap);break
+  case 'scrub':
+   await lib.add(p.join(dir,'inputs','样片.mp4'))
+   await win.webContents.executeJavaScript('reload()')
+   win.setSize(960,660)
+   await wait(400)
+   await require('./scrub')(win,lib,call);break
+  default: throw Error('Unknown suite')
+ }
+ fs.writeFileSync(p.join(dir,'ok'),'ok')
+ app.quit()
+}
