@@ -13,7 +13,11 @@
 !/src/*.js
 !/src/style.css
 !/src/index.html
+!/src/floating.html
+!/src/motion.css
+!/src/appearance.css
 !/src/brand.svg
+!/src/wordmark.svg
 !/src/empty.svg
 !/src/package.json
 !/src/package-lock.json
@@ -44,6 +48,8 @@
 !/docs/media/download.svg
 !/docs/media/icon.png
 !/docs/media/library.webp
+!/docs/media/compare.webp
+!/docs/media/board.webp
 !/docs/media/light.webp
 !/docs/media/player.webp
 !/docs/media/scrub.gif

@@ -1,7 +1,7 @@
 {
   "name": "reference",
-  "productName": "Reference",
-  "version": "1.4.1",
+  "productName": "Arcluva",
+  "version": "1.5.0",
   "main": "main.js",
   "private": true,
   "dependencies": {

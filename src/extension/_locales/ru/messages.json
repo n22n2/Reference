@@ -1,18 +1,18 @@
 {
   "appName": {
-    "message": "Reference · Сбор из браузера"
+    "message": "Arcluva · Сбор из браузера"
   },
   "description": {
     "message": "Сохраняйте изображения, видео и закладки через контекстное меню. Нажмите значок для снимка видимой области."
   },
   "captureTitle": {
-    "message": "Сохранить снимок страницы в Reference"
+    "message": "Сохранить снимок страницы в Arcluva"
   },
   "saveMedia": {
-    "message": "Сохранить материал в Reference"
+    "message": "Сохранить материал в Arcluva"
   },
   "saveBookmark": {
-    "message": "Добавить закладку в Reference"
+    "message": "Добавить закладку в Arcluva"
   },
   "capture": {
     "message": "Материал"

@@ -1,6 +1,14 @@
 const {tr}=require('./i18n')
 const fs=require('node:fs'), f=fs.promises, p=require('node:path'), crypto=require('node:crypto')
-const {DatabaseSync}=require('node:sqlite'), sharp=require('sharp'), {execFile}=require('node:child_process')
+const {DatabaseSync}=require('node:sqlite'), {execFile}=require('node:child_process')
+let imageEngine
+function sharp(...args){
+ if(!imageEngine){
+  imageEngine=require('sharp')
+  imageEngine.cache({memory:16,files:0,items:32})
+ }
+ return imageEngine(...args)
+}
 const ff=p.join(__dirname,'node_modules/@ffmpeg-installer/win32-x64/ffmpeg.exe')
 const uuid=()=>crypto.randomUUID()
 const types={image:'jpg jpeg jpe png gif svg webp avif tif tiff bmp ico heic heif jfif apng tga dds exr hdr psd psb raw dng cr2 nef arw jp2',video:'mp4 webm mov m4v mkv avi mpeg mpg flv wmv ts 3gp ogv mxf',audio:'mp3 ogg wav m4a aac flac opus wma aiff mid',font:'ttf otf woff woff2 ttc',pdf:'pdf',model:'glb stl obj',text:'txt md csv json log srt vtt css xml',bookmark:'url'}
@@ -55,21 +63,89 @@ async function info(a,src,thumb,systemThumb){
  a.colors=cols.map(c=>'#'+Buffer.from(c).toString('hex'))
  a.sig=(await sharp(out).resize(8,8,{fit:'fill'}).flatten().greyscale().raw().toBuffer()).toString('base64')
 }
+const missingSource=()=>Error(tr('引用原件已移动或更改，请重新导入'))
+const fingerprint=s=>s.isFile()?[s.dev,s.ino,s.size,s.mtimeNs,s.ctimeNs].join(':'):null
+// A library can be shared or downloaded. Only the local app profile knows which
+// external files were explicitly imported on this machine. Never use a pathname
+// from the library's JSON as authority to open an external file.
 class Library{
- constructor(dir,systemThumb){
+ constructor(dir,systemThumb,profile){
   this.root=p.resolve(dir);this.systemThumb=systemThumb
   for(let n of ['原件','预览'])fs.mkdirSync(p.join(dir,n),{recursive:true})
   this.db=new DatabaseSync(p.join(dir,'拾集.sqlite'))
   this.db.exec('PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS files(id TEXT PRIMARY KEY, hash TEXT UNIQUE, json TEXT); CREATE TABLE IF NOT EXISTS settings(id TEXT PRIMARY KEY,json TEXT)')
-  this.all=new Map(this.db.prepare('SELECT json FROM files ORDER BY rowid DESC').all().map(x=>{let a=JSON.parse(x.json);return [a.id,a]}))
+  this.all=new Map()
+  let hasLinks=false
+  for(const row of this.db.prepare('SELECT json FROM files ORDER BY rowid DESC').iterate()){
+   const a=JSON.parse(row.json)
+   if(a.linked){a.missing=true;hasLinks=true}
+   this.all.set(a.id,a)
+  }
   this.state=JSON.parse(this.db.prepare('SELECT json FROM settings WHERE id=?').get('state')?.json||'{"folders":[],"smart":[],"watch":"","groups":[]}')
+  this.linkFile=profile&&p.resolve(profile,'linked-sources.sqlite')
+  this.canonicalRoot=fs.realpathSync.native(this.root)
+  this.grants=new Map()
+  if(hasLinks&&this.linkFile&&fs.existsSync(this.linkFile)){
+   const rows=this.linkStore().prepare('SELECT id,hash,ext,file,stamp FROM sources WHERE root=?').iterate(this.canonicalRoot)
+   for(const row of rows)if(this.all.get(row.id)?.linked)this.grants.set(row.id,row)
+  }
  }
- close(){this.db.close()}
+ linkStore(){
+  if(!this.linkFile)throw Error(tr('无效的文件记录'))
+  if(!this.registry){
+   fs.mkdirSync(p.dirname(this.linkFile),{recursive:true})
+   this.registry=new DatabaseSync(this.linkFile)
+   this.registry.exec('CREATE TABLE IF NOT EXISTS sources(root TEXT, id TEXT, hash TEXT, ext TEXT, file TEXT, stamp TEXT, PRIMARY KEY(root,id))')
+  }
+  return this.registry
+ }
+ approve(a,file,stamp){
+  const {id,hash,ext}=a
+  this.linkStore().prepare('INSERT OR REPLACE INTO sources VALUES(?,?,?,?,?,?)').run(this.canonicalRoot,id,hash,ext,file,stamp)
+  this.grants.set(id,{hash,ext,file,stamp})
+ }
+ forget(id){
+  if(!this.grants.has(id))return
+  this.registry.prepare('DELETE FROM sources WHERE root=? AND id=?').run(this.canonicalRoot,id)
+  this.grants.delete(id)
+ }
+ grant(a){
+  const g=this.grants.get(a.id)
+  if(g&&g.hash===a.hash&&g.ext===a.ext&&kind(a.ext)===a.kind)return g
+ }
+ async refreshLinks(){
+  if(!this.grants.size)return
+  const ids=this.grants.keys()
+  // Bound filesystem concurrency without blocking the UI on slower volumes.
+  const check=async()=>{
+   for(const id of ids){
+    const a=this.all.get(id)
+    if(!a?.linked)continue
+    const g=this.grant(a)
+    const stamp=g&&await f.lstat(g.file,{bigint:true}).then(fingerprint,()=>null)
+    const current=this.all.get(id)
+    if(current?.linked&&this.grant(current)===g)current.missing=!stamp||stamp!==g.stamp
+   }
+  }
+  await Promise.all(Array.from({length:Math.min(6,this.grants.size)},check))
+ }
+ close(){this.registry?.close();this.db.close()}
  path(a,thumb=false){
   if(!a||!/^[a-f0-9-]{36}$/.test(a.id)||!/^[\w-]{0,24}$/.test(a.ext))throw Error(tr('无效的文件记录'))
+  if(a.linked&&!thumb){
+   const g=this.grant(a)
+   let stamp
+   try{if(g)stamp=fingerprint(fs.lstatSync(g.file,{bigint:true}))}catch{}
+   a.missing=!stamp||stamp!==g.stamp
+   if(a.missing)throw missingSource()
+   return g.file
+  }
   return p.join(this.root,thumb?'预览':'原件',a.id+(thumb?'.webp':a.ext?'.'+a.ext:''))
  }
- save(a){this.db.prepare('INSERT INTO files VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET json=excluded.json').run(a.id,a.hash,JSON.stringify(a));this.all.set(a.id,a)}
+ save(a){
+  const stored='missing' in a?{...a,missing:undefined}:a
+  this.db.prepare('INSERT INTO files VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET json=excluded.json').run(a.id,a.hash,JSON.stringify(stored));this.all.set(a.id,a)
+ }
  settings(state=this.state){this.db.prepare('INSERT OR REPLACE INTO settings VALUES(?,?)').run('state',JSON.stringify(state));this.state=state}
  snapshot(){return {root:this.root,state:this.state,items:[...this.all.values()]}}
  edit(patches){
@@ -90,7 +166,9 @@ class Library{
  }
  async purge(ids){
   for(let id of ids){let a=this.all.get(id);if(!a?.trash)continue
-   await f.rm(this.path(a),{force:true});await f.rm(this.path(a,true),{force:true}).catch(()=>{})
+   if(!a.linked)await f.rm(this.path(a),{force:true})
+   await f.rm(this.path(a,true),{force:true}).catch(()=>{})
+   this.forget(id)
    this.db.prepare('DELETE FROM files WHERE id=?').run(id);this.all.delete(id)
   }
  }
@@ -99,36 +177,75 @@ class Library{
   if(old)return old.id
   let id=uuid();list.push({id,name,parent});this.settings();return id
  }
- async add(file,meta={},buf){
+ async add(file,meta={},buf,{link=false}={}){
   let ext=p.extname(file).slice(1).toLowerCase(),name=p.parse(file).name
   let a={id:uuid(),name,ext,kind:kind(ext),added:Date.now(),modified:Date.now(),tags:[],folders:[],rating:0,fav:false,trash:false,note:'',marks:[],url:'',colors:[],...meta}
-  let target=this.path(a)
+  delete a.linked;delete a.missing
+  const linked=link===true&&!buf&&['image','video'].includes(kind(ext))
+  let target=this.path(a),owned=false,stamp,approved=false
   try{
-   if(buf)await f.writeFile(target,buf,{flag:'wx'})
-   else await f.copyFile(file,target,fs.constants.COPYFILE_EXCL)
-   let stat=await f.stat(target);a.size=stat.size
+   if(linked){
+    if(!this.linkFile||!(await f.lstat(file)).isFile())throw Error(tr('无效的文件记录'))
+    target=await f.realpath(file)
+    if(inside(this.canonicalRoot,target)||p.extname(target).slice(1).toLowerCase()!==ext)throw Error(tr('无效的文件记录'))
+    const stat=await f.lstat(target,{bigint:true})
+    stamp=fingerprint(stat)
+    if(!stamp)throw missingSource()
+    a.linked=true;a.missing=false;a.size=Number(stat.size)
+   }else{
+    if(buf)await f.writeFile(target,buf,{flag:'wx'})
+    else await f.copyFile(file,target,fs.constants.COPYFILE_EXCL)
+    owned=true
+    a.size=(await f.stat(target)).size
+   }
    a.hash=await hash(target)
    let existing=this.db.prepare('SELECT id FROM files WHERE hash=?').get(a.hash)
    if(existing){
-    await f.unlink(target)
     let prev=this.all.get(existing.id)
+    // Keep an owned copy if it already exists. Identical files can repair a
+    // disconnected link, or be explicitly copied into the library by reimport.
+    if(prev.linked&&prev.ext===ext&&prev.hash===a.hash&&prev.kind===a.kind){
+     if(linked){
+      if(fingerprint(await f.lstat(target,{bigint:true}))!==stamp)throw missingSource()
+      this.approve(prev,target,stamp);prev.missing=false
+     }else{
+      const copy={...prev,linked:false,missing:false},dest=this.path(copy)
+      // Reuse the private copy we just hashed, never hard-link an external original.
+      try{await f.link(target,dest)}catch(e){
+       if(e.code==='EEXIST')throw e
+       await f.copyFile(target,dest,fs.constants.COPYFILE_EXCL)
+      }
+      try{this.save(copy)}catch(e){await f.unlink(dest).catch(()=>{});throw e}
+      this.forget(prev.id)
+     }
+    }
+    if(owned){await f.unlink(target);owned=false}
     this.edit([{id:prev.id,folders:uniq(prev.folders.concat(a.folders)),tags:uniq(prev.tags.concat(a.tags)),trash:false}])
     return {id:prev.id,duplicate:true}
    }
    if(a.kind==='bookmark'&&!a.url)a.url=(await f.readFile(target,'utf8')).match(/^URL=(https?:\/\/.+)$/mi)?.[1]||''
    await info(a,target,this.path(a,true),this.systemThumb).catch(()=>{})
+   if(linked){
+    if(fingerprint(await f.lstat(target,{bigint:true}))!==stamp)throw missingSource()
+    this.approve(a,target,stamp);approved=true
+   }
    this.save(a)
    return {id:a.id}
-  }catch(e){await f.rm(target,{force:true}).catch(()=>{});throw e}
+  }catch(e){
+   if(owned)await f.rm(target,{force:true}).catch(()=>{})
+   if(approved)this.forget(a.id)
+   if(a.thumb)await f.rm(this.path(a,true),{force:true}).catch(()=>{})
+   throw e
+  }
  }
- async ingest(paths,parent,notify,stopped){
+ async ingest(paths,parent,notify,stopped,{link=false}={}){
   let jobs=[],errors=[],ids=[],duplicates=0
   const walk=async(file,dest)=>{
    if(stopped()||inside(this.root,file))return
    try{
     let stat=await f.lstat(file)
     if(stat.isSymbolicLink())return
-    if(stat.isFile()){jobs.push([file,{folders:dest?[dest]:[]}]);return}
+    if(stat.isFile()){jobs.push([file,{folders:dest?[dest]:[]},link]);return}
     if(!stat.isDirectory()||fs.existsSync(p.join(file,'拾集.sqlite')))return
     if(file.toLowerCase().endsWith('.library')&&fs.existsSync(p.join(file,'metadata.json'))){
      let data=JSON.parse(await f.readFile(p.join(file,'metadata.json'),'utf8')),map=new Map()
@@ -154,10 +271,10 @@ class Library{
   }
   for(let file of paths)await walk(file,parent||'')
   let n=0
-  for(let [file,meta] of jobs){
+  for(let [file,meta,reference] of jobs){
    if(stopped())break
    notify({name:p.basename(file),n:n++,total:jobs.length})
-   try{let r=await this.add(file,meta);ids.push(r.id);if(r.duplicate)duplicates++}catch(e){errors.push(p.basename(file)+' '+e.message)}
+   try{let r=await this.add(file,meta,undefined,{link:reference});ids.push(r.id);if(r.duplicate)duplicates++}catch(e){errors.push(p.basename(file)+' '+e.message)}
   }
   return {ids,duplicates,errors,stopped:stopped()}
  }

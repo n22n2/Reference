@@ -3,7 +3,7 @@ const pbtn=(c,i,t='',title='')=>btn('pv-'+c,i,t,'',title)
 function closePreview(){
  clearInterval(slideTimer);slideTimer=null
  viewer?.dispose?.();viewer=null
- light.hidden=true;light.innerHTML='';menu.hidden=true
+ light.classList.remove('workspace');light.hidden=true;light.innerHTML='';menu.hidden=true
 }
 function transform(){
  let v=viewer,img=$('#stage img')
@@ -28,10 +28,11 @@ function flagMedia(){
 }
 async function preview(id,mark){
  let a=byId.get(id);if(!a)return
+ if(a.missing)return toast(tr('引用原件已移动或更改，请重新导入'))
  viewer?.dispose?.()
  let v=viewer={a,x:0,y:0,zoom:1,rot:0,flip:false,pn:1}
  light.hidden=false
- clearTimeout(hoverTimer);for(const video of document.querySelectorAll('.card video'))video.remove()
+ stopHover()
  light.innerHTML='<div class="bar">'+pbtn('left','chevron-left','',tr('上一项'))+pbtn('right','chevron-right','',tr('下一项'))+'<small>'+(shown.indexOf(a)+1)+' / '+shown.length+'</small><div class="grow"></div><strong class="ellipsis">'+esc(a.name)+'</strong><small>'+esc(a.ext.toUpperCase())+'</small><div class="grow"></div>'+pbtn('fav','heart','',tr('收藏'))+pbtn('more','ellipsis','',tr('更多'))+pbtn('close','x','',tr('关闭 Esc'))+'</div><div id="stage"></div><div class="bar" id="controls"></div>'
  let stage=$('#stage'),controls=$('#controls')
  function fallback(){if(viewer!==v)return;stage.innerHTML='<div style="text-align:center">'+icon(glyph[a.kind])+'<p>'+esc(a.kind==='bookmark'?a.url:tr('该文件可使用系统关联程序查看'))+'</p>'+pbtn('open','external-link',tr('打开'))+'</div>';controls.innerHTML='';icons()}
@@ -40,6 +41,7 @@ async function preview(id,mark){
  if(a.kind==='image'){
   controls.innerHTML=pbtn('out','zoom-out')+'<span id="zoom">100%</span>'+pbtn('in','zoom-in')+pbtn('fit','maximize',tr('适应'))+pbtn('actual','scan',tr('原尺寸'))+pbtn('rotate','rotate-cw','',tr('旋转'))+pbtn('flip','flip-horizontal-2','',tr('镜像'))+pbtn('bg','contrast','',tr('切换底色'))+pbtn('mark','map-pin',tr('标注'))+pbtn('eyedrop','pipette',tr('取色'))+pbtn('copy','copy','',tr('复制图片'))
   let img=new Image()
+  v.dispose=()=>{img.onload=img.onerror=null;img.removeAttribute('src')}
   img.draggable=false
   img.onload=()=>{if(viewer===v)transform()}
   img.onerror=()=>{if(img.src!==src(a,true)&&a.thumb){img.src=src(a,true);toast(tr('当前格式使用缩略图预览'))}else fallback()}
@@ -78,25 +80,60 @@ async function preview(id,mark){
   controls.innerHTML=esc(tr('点击文字试写'))+' <input type="range" min="14" max="180" value="52">'
   $('input',controls).oninput=e=>$('.font',stage).style.fontSize=e.target.value+'px'
  }else if(a.kind==='text'){
-  let r=await fetch(src(a));let data=await r.blob()
-  let pre=document.createElement('pre');pre.textContent=await data.slice(0,2**20).text();stage.append(pre)
+  const controller=new AbortController()
+  v.dispose=()=>controller.abort()
+  const r=await fetch(src(a),{signal:controller.signal}),reader=r.body.getReader()
+  const decoder=new TextDecoder(),chunks=[]
+  let left=2**20
+  try{
+   while(left>0){
+    const {done,value}=await reader.read()
+    if(done)break
+    chunks.push(decoder.decode(value.subarray(0,left),{stream:true}))
+    left-=value.length
+   }
+  }finally{await reader.cancel().catch(()=>{})}
+  if(viewer!==v)return
+  let pre=document.createElement('pre');pre.textContent=chunks.join('')+decoder.decode();stage.append(pre)
   controls.textContent=a.size>2**20?tr('仅显示前 1 MB'):bytes(a.size)
  }else if(a.kind==='pdf'){
   let pdfjs=await import('./node_modules/pdfjs-dist/build/pdf.min.mjs')
   pdfjs.GlobalWorkerOptions.workerSrc='./node_modules/pdfjs-dist/build/pdf.worker.min.mjs'
-  let pdf=await pdfjs.getDocument({data:await (await fetch(src(a))).arrayBuffer(),isEvalSupported:false,useSystemFonts:true}).promise
-  if(viewer!==v){pdf.destroy();return}
-  v.dispose=()=>pdf.destroy()
+  if(viewer!==v)return
+  const controller=new AbortController()
+  let task,rendering,canvas,serial=0
+  function release(){
+   rendering?.cancel();rendering=null
+   if(canvas)canvas.width=canvas.height=0
+  }
+  v.dispose=()=>{serial++;controller.abort();release();task?.destroy().catch(()=>{})}
+  const data=await (await fetch(src(a),{signal:controller.signal})).arrayBuffer()
+  if(viewer!==v)return
+  task=pdfjs.getDocument({data,isEvalSupported:false,useSystemFonts:true})
+  const pdf=await task.promise
+  if(viewer!==v)return
   v.draw=async n=>{
+   const turn=++serial
+   release()
    v.pn=Math.max(1,Math.min(n,pdf.numPages))
-   let page=await pdf.getPage(v.pn),base=page.getViewport({scale:1}),viewport=page.getViewport({scale:Math.min(3,2400/Math.max(base.width,base.height))})
-   let canvas=document.createElement('canvas');canvas.width=viewport.width;canvas.height=viewport.height;stage.replaceChildren(canvas)
-   controls.innerHTML=pbtn('pdfPrev','chevron-left')+v.pn+' / '+pdf.numPages+pbtn('pdfNext','chevron-right');icons()
-   await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise
+   try{
+    const page=await pdf.getPage(v.pn)
+    if(turn!==serial)return
+    const base=page.getViewport({scale:1}),viewport=page.getViewport({scale:Math.min(3,2400/Math.max(base.width,base.height))})
+    canvas=document.createElement('canvas');canvas.width=viewport.width;canvas.height=viewport.height;stage.replaceChildren(canvas)
+    controls.innerHTML=pbtn('pdfPrev','chevron-left')+v.pn+' / '+pdf.numPages+pbtn('pdfNext','chevron-right');icons()
+    rendering=page.render({canvasContext:canvas.getContext('2d'),viewport})
+    await rendering.promise
+    page.cleanup()
+   }catch(e){if(turn===serial)throw e}
   };await v.draw(1)
  }else if(a.kind==='model'){
   const T=await import('three'),{OrbitControls}=await import('./node_modules/three/examples/jsm/controls/OrbitControls.js')
-  let object,data=await (await fetch(src(a))).arrayBuffer()
+  if(viewer!==v)return
+  const controller=new AbortController()
+  v.dispose=()=>controller.abort()
+  let object,data=await (await fetch(src(a),{signal:controller.signal})).arrayBuffer()
+  if(viewer!==v)return
   if(a.ext==='obj'){
    const {OBJLoader}=await import('./node_modules/three/examples/jsm/loaders/OBJLoader.js')
    object=new OBJLoader().parse(new TextDecoder().decode(data))
@@ -108,7 +145,22 @@ async function preview(id,mark){
    let manager=new T.LoadingManager();manager.setURLModifier(s=>/^(blob|data):/.test(s)?s:'')
    object=(await new GLTFLoader(manager).parseAsync(data,'')).scene
   }
-  if(viewer!==v)return
+  data=null
+  function freeObject(){
+   const textures=new Set()
+   object.traverse(x=>{
+    x.geometry?.dispose()
+    for(const m of [x.material].flat()){
+     if(!m)continue
+     for(const t of Object.values(m))if(t?.isTexture)textures.add(t)
+     m.dispose()
+    }
+    x.skeleton?.dispose()
+   })
+   for(const t of textures){t.dispose();t.image?.close?.()}
+  }
+  if(viewer!==v){freeObject();return}
+  v.dispose=freeObject
   let scene=new T.Scene(),camera=new T.PerspectiveCamera(45,1,.01,200),renderer=new T.WebGLRenderer({alpha:true,antialias:true})
   let box=new T.Box3().setFromObject(object),scale=3/(box.getSize(new T.Vector3()).length()||1),group=new T.Group()
   object.position.sub(box.getCenter(new T.Vector3()));group.add(object);group.scale.setScalar(scale)
@@ -116,13 +168,15 @@ async function preview(id,mark){
   let sun=new T.DirectionalLight(0xffffff,2);sun.position.set(3,5,4);scene.add(sun)
   camera.position.set(1.8,1.4,4);stage.append(renderer.domElement)
   let orbit=new OrbitControls(camera,renderer.domElement)
-  function resize(){camera.aspect=stage.clientWidth/stage.clientHeight;camera.updateProjectionMatrix();renderer.setSize(stage.clientWidth,stage.clientHeight)}
+  const draw=()=>renderer.render(scene,camera)
+  function resize(){camera.aspect=stage.clientWidth/stage.clientHeight;camera.updateProjectionMatrix();renderer.setSize(stage.clientWidth,stage.clientHeight);draw()}
+  orbit.addEventListener('change',draw)
   resize();window.addEventListener('resize',resize)
-  renderer.setAnimationLoop(()=>{orbit.update();renderer.render(scene,camera)})
-  v.dispose=()=>{window.removeEventListener('resize',resize);renderer.setAnimationLoop(null);orbit.dispose();object.traverse(x=>{x.geometry?.dispose();x.material?.dispose?.()});renderer.dispose();renderer.forceContextLoss()}
+  v.dispose=()=>{window.removeEventListener('resize',resize);orbit.removeEventListener('change',draw);orbit.dispose();freeObject();renderer.dispose();renderer.forceContextLoss()}
   controls.textContent=tr('左键旋转　·　右键平移　·　滚轮缩放')
  }else fallback()
- }catch(e){console.warn(e.message);fallback()}
+ if(viewer===v&&['video','image'].includes(a.kind))studyTools(v,stage)
+ }catch(e){if(viewer===v){console.warn(e.message);v.dispose?.();v.dispose=null;fallback()}}
  icons()
 }
 async function previewAction(c,value,e){
@@ -150,7 +204,7 @@ async function previewAction(c,value,e){
   case 'a':if(v.player)return v.player.loop(c);if(el){v.start=el.currentTime;v.end=null;flagMedia()}return
   case 'b':if(v.player)return v.player.loop(c);if(el&&el.currentTime>(v.start||0)){v.end=el.currentTime;el.currentTime=v.start||0;el.play()}return
   case 'reset':if(v.player)return v.player.loop(c);v.start=v.end=null;return
-  case 'timeMark':{el.pause();let at=el.currentTime,text=await ask(tr('标注时间点 {0}',time(at)));if(text)await patch([{id:a.id,marks:[...a.marks,{at,text}]}]);v.player?.ticks();return}
+  case 'timeMark':{el.pause();let at=el.currentTime,text=await ask(tr('标注时间点 {0}',time(at)));if(text)await patch([{id:a.id,marks:[...a.marks,{at,text}]}]);v.player?.ticks();v.refreshMarks?.();return}
   case 'frame':{
    await rotationWrites
    if(viewer!==v)return
@@ -181,11 +235,12 @@ async function previewAction(c,value,e){
  transform()
 }
 function previewKeys(e){
+ if(viewer?.workspace)return viewer.keys(e)
  if(e.key==='Escape')return light.classList.contains('focus')?viewer.player.focus():closePreview()
  if(e.target.closest('[contenteditable],select,input:not(#volume)'))return
  if(viewer?.player&&!e.altKey&&!e.ctrlKey){
   if(e.code==='KeyR'){e.preventDefault();if(!e.repeat)previewAction(e.shiftKey?'turnLeft':'turn');return}
-  const key=({ArrowLeft:'back',ArrowRight:'forward',KeyM:'mute',KeyS:'frame',KeyI:'a',KeyO:'b',Comma:'back',Period:'forward',KeyF:'fav',Space:'pause'})[e.code]
+  const key=({ArrowLeft:'back',ArrowRight:'forward',KeyM:'mute',KeyS:'frame',KeyK:'timeMark',KeyI:'a',KeyO:'b',Comma:'back',Period:'forward',KeyF:'fav',Space:'pause'})[e.code]
   if(key){e.preventDefault();if(!viewer.player.dragging()&&(!e.repeat||['back','forward'].includes(key)))previewAction(key);return}
  }
  let act=({arrowleft:'left',arrowright:'right',' ':'pause',',':'back','.':'forward',i:'a',o:'b',f:'fav'})[/^Key[A-Z]$/.test(e.code)?e.code.slice(3).toLowerCase():e.key.toLowerCase()]
@@ -196,7 +251,7 @@ async function screenshot(){
  light.hidden=false;viewer={}
  light.innerHTML='<div class="bar">'+esc(tr('拖动选择截图区域　·　Esc 取消'))+' '+pbtn('close','x','',tr('关闭'))+'</div><div id="stage"></div>'
  icons();let stage=$('#stage');stage.append(img);img.draggable=false;img.style.cursor='crosshair'
- let box=document.createElement('div');box.style.cssText='position:absolute;border:2px solid #a794ff;background:#a794ff28;pointer-events:none'
+ let box=document.createElement('div');box.style.cssText='position:absolute;border:2px solid var(--ac);background:color-mix(in srgb,var(--ac) 18%,transparent);pointer-events:none'
  img.onpointerdown=e=>{
   let r=img.getBoundingClientRect(),base=stage.getBoundingClientRect(),sx=e.clientX,sy=e.clientY,x,y,w,h
   img.setPointerCapture(e.pointerId);stage.append(box)

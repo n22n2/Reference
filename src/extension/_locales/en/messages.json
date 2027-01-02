@@ -1,18 +1,18 @@
 {
   "appName": {
-    "message": "Reference · Web capture"
+    "message": "Arcluva · Web capture"
   },
   "description": {
     "message": "Right-click to save images, videos, or bookmarks. Click the extension icon to capture the visible page."
   },
   "captureTitle": {
-    "message": "Capture the visible page in Reference"
+    "message": "Capture the visible page in Arcluva"
   },
   "saveMedia": {
-    "message": "Save media to Reference"
+    "message": "Save media to Arcluva"
   },
   "saveBookmark": {
-    "message": "Save bookmark to Reference"
+    "message": "Save bookmark to Arcluva"
   },
   "capture": {
     "message": "Capture"

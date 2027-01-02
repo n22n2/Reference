@@ -12,6 +12,7 @@ module.exports=async function languages(win,lib,snap){
  const language=()=>js('document.documentElement.lang')
  if(process.env.REFERENCE_RESTART){
   assert.equal(await language(),'ja')
+  assert.deepEqual(await js('[document.documentElement.dataset.finish,localStorage.theme]'),['glass','light'])
   assert.equal(await js("$('#tools h2').textContent"),expected.ja)
   assert.equal(lib.all.size,1)
   assert.equal(lib.state.folders[0].name,'照片')
@@ -32,7 +33,9 @@ module.exports=async function languages(win,lib,snap){
   await until("I18n.code==='"+code+"'")
   assert.equal(await language(),code)
   assert.equal(translations.code,code)
-  assert.equal(await js("document.title"),'Reference · '+translations.tr('设计参考'))
+  assert.equal(await js("document.title"),'Arcluva · '+(code==='zh-CN'?'弧光':translations.tr('设计参考')))
+  assert.equal(await js("$('#brand strong').textContent"),'Arcluva')
+  assert.equal(await js("$('#brand img').naturalWidth>0 && $('#brand').scrollWidth<=$('#brand').clientWidth+1"),true,code)
   assert.equal(await js("$('#nav .navrow[data-v=all]').title"),label)
   assert.equal(await js("$('#info #rename').title"),translations.tr('名称'))
   assert.equal(await js("$('#tools h2').textContent"),label)
@@ -44,16 +47,21 @@ module.exports=async function languages(win,lib,snap){
   assert.deepEqual(await js("$$('header,#info,.railfoot,#tools,#nav,#utility').filter(el=>el.scrollWidth>el.clientWidth+1).map(el=>el.id||el.tagName)"),[],code)
   if(code==='ru'||code==='ja')await snap(code+'-grid')
   for(const action of ['settings','filter','help','export','link']){
-   await js("void command('"+action+"')")
+   await js("void(window.dialogResult=command('"+action+"'))")
    await until('dlg.open')
    assert.equal(await js("dlg.scrollWidth<=dlg.clientWidth+1"),true,code+action)
    if(action==='settings'){
     assert.equal(await js("$('#language').value"),code)
     assert.equal(await js("$('#language').options.length"),5)
     if(code==='ja')await snap(code+'-settings')
+    for(const finish of ['blue','gray','metal','glass']){
+     await js("dlg.querySelector('[value="+finish+"]').click()")
+     assert.equal(await js("document.documentElement.dataset.finish"),finish)
+     assert(await js("$$('dialog .choices,dialog .choices label').every(el=>el.scrollWidth<=el.clientWidth+1)"),code+finish)
+    }
    }
-   await js('dlg.close()')
-   await wait(40)
+   await js('dlg.close();window.dialogResult')
+   if(action==='settings')assert.equal(await js('document.documentElement.dataset.finish'),'blue')
   }
   await js("preview(current().id)")
   await until("$('#stage video')?.readyState>=2")
@@ -70,5 +78,11 @@ module.exports=async function languages(win,lib,snap){
   await until("I18n.code==='"+code+"'")
   assert.equal(JSON.parse(fs.readFileSync(p.join(dir,'language.json'),'utf8')),code)
  }
+ await js("$('#appearance').click()")
+ await until("$('#quickLooks').matches(':popover-open')")
+ await js("$('#quickLooks input[value=glass]').click();$('#quickLooks input[value=light]').click();$('#quickLooks').hidePopover()")
+ assert.deepEqual(await js("[localStorage.finish,localStorage.theme,document.documentElement.classList.contains('dark')]"),['glass','light',false])
+ await js("filter={kind:'image'};render();search.value='sample';search.oninput();$('[data-c=clearSearch]').click()")
+ assert(await js("!search.value&&filter.kind==='image'"))
  assert.equal(JSON.stringify(lib.snapshot()),before)
 }

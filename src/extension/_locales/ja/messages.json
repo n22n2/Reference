@@ -1,18 +1,18 @@
 {
   "appName": {
-    "message": "Reference · ウェブ収集"
+    "message": "Arcluva · ウェブ収集"
   },
   "description": {
     "message": "右クリックで画像、動画、ブックマークを保存します。拡張機能アイコンで表示領域を撮影します。"
   },
   "captureTitle": {
-    "message": "表示領域を Reference に保存"
+    "message": "表示領域を Arcluva に保存"
   },
   "saveMedia": {
-    "message": "素材を Reference に保存"
+    "message": "素材を Arcluva に保存"
   },
   "saveBookmark": {
-    "message": "ブックマークを Reference に保存"
+    "message": "ブックマークを Arcluva に保存"
   },
   "capture": {
     "message": "収集"

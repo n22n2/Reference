@@ -1,32 +1,138 @@
-// Random-access, lossless, original-size intra frames for scrubbing.
-// The per-clip limit affects temporal density only. Other pixel formats use the original player.
+// Random-access, original-size, lossless intra frames for scrubbing.
+// A smaller budget reduces temporal density, never image resolution.
 const fs=require('node:fs'),f=fs.promises,path=require('node:path')
 const {spawn}=require('node:child_process')
 const ffmpeg=path.join(__dirname,'node_modules/@ffmpeg-installer/win32-x64/ffmpeg.exe')
-const MiB=1024*1024,LIMIT=640*MiB,BUDGET=2048*MiB,MAX_FRAME=28*MiB
-const filename=(lib,a)=>lib.path(a,true)+'.sj3'
-let active
-function stop(){
- const j=active
- active=null
- if(j)for(const child of j.children)child.kill()
+const MiB=1024*1024,MAX_CLIP=640*MiB,MAX_FRAME=28*MiB
+const policies=new WeakMap(),deferred=new WeakSet(),jobs=new Map(),staging=new Map()
+const budget=lib=>policies.get(lib)??1024
+const directory=lib=>path.join(lib.root,'预览')
+const current=j=>jobs.get(j.id)===j
+const uuid='[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}'
+const cacheName=new RegExp('^('+uuid+')\\.webp\\.sj([23])$')
+const partialName=new RegExp('^arcluva-('+uuid+')-'+uuid+'\\.part$')
+
+// Serialize only reservations, publication and cleanup. Encoding and reads run concurrently.
+let maintenance=Promise.resolve()
+function schedule(task){
+ const result=maintenance.then(task)
+ maintenance=result.catch(()=>{})
+ return result
 }
-function start(lib,a){
- if(!a||a.kind!=='video'||a.trash)return
- const file=filename(lib,a)
- if(active?.file===file)return
- stop()
- const j=active={file,id:a.id,times:[],pts:[],offsets:[0],children:new Set(),done:false}
- prepare(j,lib.path(a),a).catch(()=>{}).finally(()=>{j.done=true})
+async function regularDirectory(dir){
+ const stat=await f.lstat(dir)
+ return stat.isDirectory()&&!stat.isSymbolicLink()
 }
+async function trailer(handle,size,version='3'){
+ if(size<16)return 0
+ const tail=Buffer.alloc(8)
+ await handle.read(tail,0,8,size-8)
+ const len=tail.readUInt32LE(0)
+ return tail.toString('ascii',4)==='SJ0'+version&&len>0&&len<=8*MiB&&len<=size-8?len:0
+}
+async function inspect(file,version){
+ const s=await f.lstat(file)
+ if(!s.isFile()||s.nlink!==1)return
+ if(version){
+  const handle=await f.open(file,'r')
+  try{if(!await trailer(handle,s.size,version))return}
+  finally{await handle.close()}
+ }
+ return {file,size:s.size,ts:s.mtimeMs}
+}
+function inUse(file){
+ return staging.has(file)||[...jobs.values()].some(j=>j.file===file)
+}
+async function files(lib){
+ const dir=directory(lib),entries=[]
+ if(!await regularDirectory(dir))return entries
+ for(const entry of await f.readdir(dir,{withFileTypes:true})){
+  if(!entry.isFile())continue
+  const match=cacheName.exec(entry.name)||partialName.exec(entry.name)
+  if(!match||lib.all.get(match[1])?.kind!=='video')continue
+  const file=path.join(dir,entry.name)
+  const info=await inspect(file,match[2]).catch(()=>null)
+  if(!info)continue
+  // Do not touch another process's fresh partial file. Ours is pinned until closed.
+  if(!match[2]&&!staging.has(file)&&Date.now()-info.ts<86400000)continue
+  entries.push({...info,partial:!match[2]})
+ }
+ return entries
+}
+function summarize(lib,entries){
+ const result={budgetMiB:budget(lib),bytes:0,files:0,activeBytes:0,activeFiles:0}
+ for(const e of entries){
+  result.bytes+=e.size;result.files++
+  if(inUse(e.file)){result.activeBytes+=e.size;result.activeFiles++}
+ }
+ return result
+}
+function usage(lib){return schedule(async()=>summarize(lib,await files(lib)))}
+function clear(lib){return schedule(async()=>summarize(lib,(await trim(lib,0)).kept))}
+function configure(lib,budgetMiB=1024){
+ if(!Number.isInteger(budgetMiB)||budgetMiB!==0&&(budgetMiB<128||budgetMiB>8192))throw RangeError('Cache budget')
+ policies.set(lib,budgetMiB)
+ return schedule(async()=>{
+  const {total,kept}=await trim(lib,budget(lib)*MiB)
+  if(total>budget(lib)*MiB)deferred.add(lib)
+  else deferred.delete(lib)
+  return summarize(lib,kept)
+ })
+}
+async function trim(lib,limit){
+ const dir=directory(lib),entries=await files(lib)
+ // Count the entire reservation, not merely bytes already written by active encoders.
+ let total=0
+ for(const [file,bytes] of staging)if(path.dirname(file)===dir)total+=bytes
+ for(const e of entries)if(!staging.has(e.file))total+=e.size
+ const kept=[]
+ for(const e of entries.sort((a,b)=>a.ts-b.ts)){
+  if(!inUse(e.file)&&(e.partial||total>limit)){
+   try{await f.unlink(e.file);total-=e.size;continue}catch{}
+  }
+  kept.push(e)
+ }
+ return {total,kept}
+}
+function cancel(j){
+ jobs.delete(j.id)
+ for(const child of j.children)child.kill()
+ if(deferred.has(j.lib))schedule(async()=>{
+  if(deferred.has(j.lib)&&(await trim(j.lib,budget(j.lib)*MiB)).total<=budget(j.lib)*MiB)deferred.delete(j.lib)
+ })
+}
+function stop(id){
+ for(const j of jobs.values())if(id===undefined||id===j.id)cancel(j)
+}
+function select(lib,clips,compare=false){
+ const keep=new Map()
+ for(const a of clips.slice(0,4)){
+  if(a?.kind!=='video'||a.trash)continue
+  try{
+   const file=lib.path(a,true)+'.sj3',source=lib.path(a)
+   if(source&&path.dirname(file)===directory(lib)&&cacheName.test(path.basename(file)))keep.set(a.id,{a,file,source})
+  }catch{} // An offline reference must not prevent other tiles from loading.
+ }
+ for(const j of jobs.values()){
+  const next=keep.get(j.id)
+  if(!next||j.lib!==lib||j.file!==next.file||j.source!==next.source)cancel(j)
+ }
+ for(const [id,{a,file,source}] of keep){
+  if(jobs.has(id))continue
+  const j={lib,file,source,id,times:[],pts:[],offsets:[0],children:new Set(),done:false,compare}
+  jobs.set(id,j)
+  prepare(j,source,a).catch(()=>{}).finally(()=>{j.done=true})
+ }
+}
+function start(lib,a){select(lib,[a])}
 function state(id,known=0,hasTimes=false){
- const j=active
- if(!j||id!==j.id)return {done:true}
+ const j=jobs.get(id)
+ if(!j)return {done:true}
  return {done:j.done,available:!!j.pts.length,pts:j.pts.slice(known),times:hasTimes||!j.times.length?null:j.times}
 }
 async function read(id,i){
- const j=active
- if(j?.id!==id||!Number.isInteger(i)||i<0||i>=j.pts.length)return
+ const j=jobs.get(id)
+ if(!j||!Number.isInteger(i)||i<0||i>=j.pts.length)return
  const start=j.offsets[i],size=j.offsets[i+1]-start
  if(!(size>0&&size<=MAX_FRAME))return
  let handle
@@ -39,45 +145,42 @@ async function read(id,i){
    if(!bytesRead)return
    done+=bytesRead
   }
-  if(j===active)return data
+  if(current(j))return data
  }catch{}finally{await handle?.close().catch(()=>{})}
 }
 function purge(lib,ids){
+ const targets=[]
  for(const id of ids){
   const a=lib.all.get(id)
   if(!a?.trash||a.kind!=='video')continue
-  if(active?.id===id)stop()
-  for(const ext of ['.sj2','.sj3'])f.unlink(lib.path(a,true)+ext).catch(()=>{})
+  if(jobs.get(id)?.lib===lib)stop(id)
+  for(const ext of ['.sj2','.sj3']){
+   const file=lib.path(a,true)+ext
+   if(path.dirname(file)===directory(lib)&&cacheName.test(path.basename(file)))targets.push(file)
+  }
  }
-}
-async function trim(file){
- const dir=path.dirname(file),entries=[]
- let total=0
- for(const x of await f.readdir(dir,{withFileTypes:true})){
-  if(!x.isFile()||!/^[0-9a-f-]{36}\.webp\.sj[23]$/.test(x.name))continue
-  let name=path.join(dir,x.name)
-  try{let s=await f.stat(name);entries.push({name,ts:s.mtimeMs,size:s.size});total+=s.size}catch{}
- }
- for(let e of entries.sort((a,b)=>a.ts-b.ts)){
-  if(total<=BUDGET)break
-  if(e.name===file||e.name===active?.file)continue
-  try{await f.unlink(e.name);total-=e.size}catch{}
- }
+ return schedule(async()=>{
+  if(!await regularDirectory(directory(lib)))return
+  for(const file of targets){
+   const entry=await inspect(file,file.at(-1)).catch(()=>null)
+   if(entry&&!inUse(file))await f.unlink(file).catch(()=>{})
+  }
+ }).catch(()=>{})
 }
 function processVideo(j,source,args,onLine){
  return new Promise(resolve=>{
-  if(j!==active)return resolve(false)
-  const child=spawn(ffmpeg,['-nostdin','-hide_banner','-loglevel','error','-protocol_whitelist','file,pipe','-threads','8','-i',source,'-map','0:v:0','-an','-sn','-dn',...args],{cwd:path.dirname(j.file),windowsHide:true,stdio:['ignore','pipe','ignore']})
+  if(!current(j))return resolve(false)
+  const child=spawn(ffmpeg,['-nostdin','-hide_banner','-loglevel','error','-protocol_whitelist','file,pipe','-threads',j.compare?'2':'8','-i',source,'-map','0:v:0','-an','-sn','-dn',...args],{cwd:path.dirname(j.file),windowsHide:true,stdio:['ignore','pipe','ignore']})
   j.children.add(child)
   const timeout=setTimeout(()=>child.kill(),180000)
   child.on('error',()=>resolve(false))
   let pending=''
   child.stdout.on('data',chunk=>{
-   if(j!==active)return
+   if(!current(j))return
    let lines=(pending+chunk.toString()).split('\n');pending=lines.pop()
    for(const line of lines)if(onLine(line)===false){child.kill();break}
   })
-  child.on('close',code=>{clearTimeout(timeout);j.children.delete(child);resolve(code===0&&active===j)})
+  child.on('close',code=>{clearTimeout(timeout);j.children.delete(child);resolve(code===0&&current(j))})
  })
 }
 async function indexTimes(j,source){
@@ -97,73 +200,134 @@ async function indexTimes(j,source){
  }
 }
 async function restore(j,a){
- const handle=await f.open(j.file,'r')
+ // Windows requires a writable handle to update the last-use timestamp.
+ const handle=await f.open(j.file,'r+').catch(()=>f.open(j.file,'r'))
  try{
   const {size}=await handle.stat()
-  if(size<16||size>LIMIT+8*MiB)return false
-  let tail=Buffer.alloc(8)
-  await handle.read(tail,0,8,size-8)
-  const len=tail.readUInt32LE(0)
-  if(tail.toString('ascii',4)!=='SJ03'||len>8*MiB||len>size-8)return false
+  if(size>MAX_CLIP+8*MiB)return false
+  const len=await trailer(handle,size)
+  if(!len)return false
   const buf=Buffer.alloc(len)
   await handle.read(buf,0,len,size-len-8)
   const {hash,times,pts,offsets}=JSON.parse(buf.toString())
-  if(hash!==a.hash||!Array.isArray(times)||!Array.isArray(pts)||!Array.isArray(offsets)||!pts.length||
+  if(!times?.length||hash!==a.hash||!Array.isArray(times)||!Array.isArray(pts)||!Array.isArray(offsets)||!pts.length||
    offsets.length!==pts.length+1||offsets[0]!==0||offsets.at(-1)!==size-len-8||
    offsets.some((n,i)=>!Number.isSafeInteger(n)||(i&&n<=offsets[i-1]))||
    [times,pts].some(arr=>arr.some((t,i)=>!Number.isFinite(t)||(i&&t<=arr[i-1]))))return false
   Object.assign(j,{times,pts,offsets,current:j.file})
-  f.utimes(j.file,new Date(),new Date()).catch(()=>{})
+  await handle.utimes(new Date(),new Date()).catch(()=>{})
   return true
  }finally{await handle.close()}
 }
+// Give each newly added track a share of the unreserved bytes. Short clips
+// reserve only their estimated size, leaving room for existing warm caches.
+async function reserve(j,a,tmp){
+ const {lib,times,file}=j
+ if(!current(j)||!budget(lib)||!await regularDirectory(directory(lib)))return 0
+ const raw=times.length*a.w*a.h
+ const density=a.w*a.h>3000000 ? .43 : times.length>1100 ? .48 : .31
+ const perTrack=Math.floor(budget(lib)*MiB/jobs.size)
+ const desired=Math.min(MAX_CLIP,perTrack,Math.max(16*MiB,Math.ceil(raw*density*1.8)))
+ if(!current(j))return 0
+ const {total:used}=await trim(lib,budget(lib)*MiB-desired)
+ const disk=await f.statfs(path.dirname(file))
+ const headroom=disk.bavail*disk.bsize-1024*MiB
+ const limit=Math.min(desired,budget(lib)*MiB-used,Math.floor(headroom/jobs.size))
+ if(!current(j)||!Number.isFinite(limit)||limit<4*MiB)return 0
+ staging.set(tmp,limit)
+ return limit
+}
 async function build(j,source,a){
  const {file,times}=j
- if(!times.length||!a.w||!a.h||a.w*a.h>4096*2304||times.length>40000)return
- const disk=await f.statfs(path.dirname(file))
- if(disk.bavail*disk.bsize<LIMIT+1024*MiB)return
- // More samples for short clips. Preserve 8-bit 4:2:0 samples exactly or skip the accelerator.
- const density=a.w*a.h>3000000 ? .43 : times.length>1100 ? .48 : .31
- const stride=Math.max(1,Math.ceil(times.length*a.w*a.h*density/LIMIT))
- const name='shiji-'+require('node:crypto').randomUUID()+'.part'
+ if(!budget(j.lib)||!times.length||!a.w||!a.h||a.w*a.h>4096*2304||times.length>40000)return
+ const name='arcluva-'+j.id+'-'+require('node:crypto').randomUUID()+'.part'
  const tmp=path.join(path.dirname(file),name)
- const vf='select=not(mod(n\\,'+stride+'))'
- const args=['-vf',vf,'-vsync','0','-c:v','libx264','-threads','9','-pix_fmt','+yuv420p','-preset','ultrafast','-qp','0','-g','1','-x264-params','aud=1:sliced-threads=1:slices=12','-f','tee','[f=h264]'+name+'|[f=framecrc]pipe:1']
- let size=0,tb=0,partial=false,invalid=false
- j.current=tmp
+ const limit=await schedule(()=>reserve(j,a,tmp))
+ if(!limit)return
  try{
-  const ok=await processVideo(j,source,args,line=>{
-   const base=line.match(/^#tb 0: (\d+)\/(\d+)/)
-   if(base)tb=+base[1]/+base[2]
-   if(!line.startsWith('0,'))return
-   const fields=line.split(','),bytes=Number(fields[4]),stamp=Number(fields[2])*tb
-   const expected=times[j.pts.length*stride]
-   if(!tb||!Number.isFinite(expected)||Math.abs(stamp-expected)>Math.max(.055,tb*2)||!Number.isSafeInteger(bytes)||bytes<=0||bytes>MAX_FRAME){
-    invalid=true;return false
+  const capacity=limit-(4096+times.length*64)
+  const density=a.w*a.h>3000000 ? .43 : times.length>1100 ? .48 : .31
+  let stride=Math.max(1,Math.ceil(times.length*a.w*a.h*density/capacity))
+  j.current=tmp
+  // Probe the first few packets of a dense source before publishing a timeline.
+  // Restart at most once, without changing timestamps already sent to the renderer.
+  for(let pass=0;pass<2&&current(j);pass++){
+   let size=0,tb=0,invalid=false,retry=0
+   const vf='select=not(mod(n\\,'+stride+'))'
+   const args=['-vf',vf,'-vsync','0','-c:v','libx264','-threads',j.compare?'3':'9','-pix_fmt','+yuv420p','-preset','ultrafast','-qp','0','-g','1','-x264-params','aud=1:sliced-threads=1:slices=12','-f','tee','[f=h264]'+name+'|[f=framecrc]pipe:1']
+   const pts=[],offsets=[0],expectedCount=Math.ceil(times.length/stride)
+   const ok=await processVideo(j,source,args,line=>{
+    if(retry||invalid)return false
+    const base=line.match(/^#tb 0: (\d+)\/(\d+)/)
+    if(base)tb=+base[1]/+base[2]
+    if(!line.startsWith('0,'))return
+    const fields=line.split(','),bytes=Number(fields[4]),stamp=Number(fields[2])*tb
+    const expected=times[pts.length*stride]
+    if(!tb||!Number.isFinite(expected)||!Number.isFinite(stamp)||Math.abs(stamp-expected)>Math.max(.055,tb*2)||!Number.isSafeInteger(bytes)||bytes<=0||bytes>MAX_FRAME){
+     invalid=true;return false
+    }
+    size+=bytes
+    pts.push(expected);offsets.push(size)
+    if(!pass&&pts.length<=8&&(pts.length===8||size>capacity)){
+     const predicted=size*expectedCount/pts.length
+     if(predicted>capacity){
+      retry=Math.ceil(stride*predicted*1.2/capacity)
+      return false
+     }
+    }
+    if(size>capacity){invalid=true;return false}
+    if(pass||pts.length>=8)Object.assign(j,{pts,offsets})
+   })
+   if(retry&&current(j)){
+    await f.unlink(tmp)
+    stride=retry
+    continue
    }
-   if(size+bytes>LIMIT){partial=true;return false}
-   if(partial||invalid)return false
-   size+=bytes
-   j.pts.push(expected);j.offsets.push(size)
-  })
-  if(!ok||invalid||partial||!size||j.pts.length!==Math.ceil(times.length/stride)||(await f.stat(tmp)).size!==size)return
-  const index=Buffer.from(JSON.stringify({hash:a.hash,times,pts:j.pts,offsets:j.offsets}))
-  const tail=Buffer.alloc(8);tail.writeUInt32LE(index.length);tail.write('SJ03',4)
-  await f.appendFile(tmp,Buffer.concat([index,tail]))
-  if(active!==j)return
-  await f.rename(tmp,file)
-  j.current=file
-  trim(file).catch(()=>{})
+   if(!ok||invalid||!size||pts.length!==expectedCount||(await f.stat(tmp)).size!==size)return
+   const index=Buffer.from(JSON.stringify({hash:a.hash,times,pts,offsets}))
+   if(size+index.length+8>limit)return
+   const tail=Buffer.alloc(8);tail.writeUInt32LE(index.length);tail.write('SJ03',4)
+   await f.appendFile(tmp,Buffer.concat([index,tail]))
+   await schedule(async()=>{
+    if(!current(j))return
+    try{await f.lstat(file);return}catch(e){if(e.code!=='ENOENT')return}
+    if(!current(j))return
+    await f.rename(tmp,file)
+    staging.delete(tmp)
+    Object.assign(j,{current:file,pts,offsets})
+   })
+   return
+  }
  }finally{
   if(j.current===tmp){
    j.pts=[];j.offsets=[0];j.current=null
    await f.unlink(tmp).catch(()=>{})
   }
+  staging.delete(tmp)
  }
 }
 async function prepare(j,source,a){
- if(await restore(j,a).catch(()=>false))return
- await indexTimes(j,source)
- if(active===j)await build(j,source,a)
+ const restored=await schedule(async()=>{
+  if(!current(j)||!budget(j.lib)||!await regularDirectory(directory(j.lib)))return false
+  try{
+   const s=await f.lstat(j.file)
+   if(!s.isFile()||s.nlink!==1)return null
+   const snapshot={file:j.file}
+   const valid=await restore(snapshot,a).catch(()=>false)
+   if(valid)j.times=snapshot.times
+   if(valid&&s.size<=Math.floor(budget(j.lib)*MiB/jobs.size)){
+    Object.assign(j,snapshot);return true
+   }
+   // Preserve a file we cannot identify as ours, even if it occupies the cache path.
+   if(!valid&&!await inspect(j.file,'3'))return null
+   if(!current(j))return false
+   await f.unlink(j.file)
+   j.pts=[];j.offsets=[0];j.current=null
+  }catch(e){if(e.code!=='ENOENT')return null}
+  return false
+ })
+ if(!current(j)||restored)return
+ if(!j.times.length)await indexTimes(j,source)
+ if(current(j)&&restored!==null)await build(j,source,a)
 }
-module.exports={start,state,read,stop,purge}
+module.exports={configure,usage,clear,select,start,state,read,stop,purge}

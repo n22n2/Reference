@@ -1,6 +1,29 @@
 # Changelog
 
-Reference uses semantic versions and annotated Git tags. A published tag points to the original release commit. Keep previous tags, release notes, checksums and downloads available. Publish corrections under a new version.
+Arcluva (formerly Reference) uses semantic versions and annotated Git tags. A published tag points to the original release commit. Keep previous tags, release notes, checksums and downloads available. Publish corrections under a new version.
+
+## [1.5.0](https://github.com/n22n2/Reference/releases/tag/v1.5.0) · 2027-01-02
+
+### Added
+
+- Compare two to four videos on a shared timeline, adjust offsets by frame, and use a draggable wipe with two clips. The compare tray collects clips across folders.
+- Arrange photos and videos on a saved board or keep a reference above other windows.
+- On Windows, the floating viewer checks its topmost state after opening and restores it if needed.
+- Add motion markers, overlay adjacent frames, inspect alpha and export a range of frames as numbered PNGs.
+- Choose Deep blue, Graphite, Liquid metal or Frosted glass, with light, dark and system color modes.
+- Link photos and videos in place during manual import. Copies remain the default. Watched folders, library migrations and other file types still use copies.
+
+### Changed
+
+- Reference is now **Arcluva · 弧光**. The executable is `Arcluva.exe`. The repository, release archive names and existing library locations keep their previous names.
+- The frame cache defaults to **1 GiB per library**, down from 2 GiB. Choose 128 MiB to 8 GiB or turn it off in **Preferences → Storage and cache**. Clear unused frames without removing originals, tags or thumbnails. Lower limits can reduce the number of cached frames during fast scrubbing. Cached frames retain their original dimensions.
+- Large grids, lists, masonry layouts and filmstrips now render nearby items as you scroll. Search reuses indexed text across keystrokes. Preview tools release decoders and rendering resources on close.
+- Updated the English, Simplified Chinese, Russian, Korean and Japanese user guides.
+- Refreshed the [product site](https://n22n2.github.io/Reference/) and added [Arcluva II](https://n22n2.github.io/Reference/#film), a 48-second demo with English and Chinese titles and optional Russian, Korean and Japanese subtitles.
+
+### Upgrade notes
+
+Close the previous version, back up the library and extract the entire ZIP into a new directory. Verify the ZIP against `SHA256SUMS.txt` before starting this unsigned build. Keep external originals backed up separately. Linked paths and board layouts are local to your profile. Older versions cannot resolve links. After moving the library or an original, link the identical file with the same extension again. See the [user guide](使用说明.md#english).
 
 ## [1.4.1](https://github.com/n22n2/Reference/releases/tag/v1.4.1) · 2027-01-01
 

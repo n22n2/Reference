@@ -11,7 +11,11 @@ module.exports=async function testScrub(win,lib,call){
   do{await delay(80);r=await call('scrubState',{id,known:0})}while(!r.done&&Date.now()-before<20000)
   log({frames:r.pts.length,timestamps:r.times?.length,ms:Date.now()-before})
   assert(r.pts.length>60)
-  await delay(320)
+  for(let i=0;i<150;i++){
+   if(await exec("$('#stage video')?.readyState>=2 && Number.isFinite($('#stage video').duration)"))break
+   await delay(60)
+  }
+  assert(await exec("$('#stage video')?.readyState>=2"),'Video failed to load before timeline test')
   await exec("previewAction('turn')")
   const box=await exec("(()=>{let b=$('#timeline').getBoundingClientRect();return [b.x,b.y+b.height/2,b.width,$('#stage video').duration]})()")
   const x=t=>Math.round(box[0]+t*box[2]),y=Math.round(box[1])

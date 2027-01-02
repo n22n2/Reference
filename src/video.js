@@ -13,6 +13,38 @@ function frameAt(points,t){
  }
  return Math.max(0,low-1)
 }
+// Shared by the single viewer and comparison. Each lane owns one in-flight frame.
+async function readScrubFrame(lane,id,index,pts,valid){
+ const {signal}=lane.controller??=new AbortController()
+ const response=await fetch('shelf://scrub/'+id+'?frame='+index,{signal})
+ const bytes=response.ok?new Uint8Array(await response.arrayBuffer()):null
+ if(!valid()||!bytes?.length)return null
+ if(!lane.decoder){
+  lane.decoder=new VideoDecoder({
+   output:image=>{lane.image?.close();lane.image=image},
+   error:()=>{lane.failed=true}
+  })
+  // Each lossless Annex B packet starts with AUD, SPS, PPS and an independent IDR.
+  const codec='avc1.'+[...bytes.subarray(11,14)].map(n=>n.toString(16).padStart(2,'0')).join('')
+  lane.decoder.configure({codec,optimizeForLatency:true,hardwareAcceleration:'prefer-software'})
+ }
+ const decoder=lane.decoder
+ decoder.decode(new EncodedVideoChunk({type:'key',timestamp:Math.round(pts[index]*1e6),data:bytes,transfer:[bytes.buffer]}))
+ await decoder.flush()
+ return lane.image
+}
+function closeScrubLane(lane){
+ lane.controller?.abort()
+ if(lane.decoder&&lane.decoder.state!=='closed')lane.decoder.close()
+ lane.image?.close();lane.image=null
+}
+function drawScrubFrame(overlay,ctx,image,index){
+ if(overlay.width!==image.displayWidth||overlay.height!==image.displayHeight){
+  overlay.width=image.displayWidth;overlay.height=image.displayHeight
+ }
+ ctx.drawImage(image,0,0)
+ overlay.dataset.frame=index;overlay.hidden=false
+}
 function videoPlayer(v,stage,controls,mark,fallback){
  const {a}=v,id=a.id,video=document.createElement('video'),overlay=document.createElement('canvas')
  const ctx=overlay.getContext('2d',{alpha:false})
@@ -59,7 +91,7 @@ function videoPlayer(v,stage,controls,mark,fallback){
  function setIcon(c,i){
   let b=$('[data-c=pv-'+c+']',controls)
   if(!b)return
-  b.innerHTML=icon(i);lucide.createIcons({root:b})
+  b.innerHTML=icon(i);icons(b)
  }
  function loopUI(){
   region.hidden=v.start==null
@@ -70,6 +102,7 @@ function videoPlayer(v,stage,controls,mark,fallback){
   }
  }
  function ticks(){
+  v.a=byId.get(id)||v.a
   $('.ticks',line).innerHTML=v.a.marks.filter(m=>Number.isFinite(m.at)).map(m=>'<i style="left:'+clamp(m.at/duration*100,0,100)+'%" title="'+esc(m.text)+'"></i>').join('')
  }
  function tick(){
@@ -121,33 +154,16 @@ function videoPlayer(v,stage,controls,mark,fallback){
  async function decode(lane,{index,token,seq}){
   lane.busy=true
   try{
-   const response=await fetch('shelf://scrub/'+id+'?frame='+index)
-   const bytes=response.ok?new Uint8Array(await response.arrayBuffer()):null
-   if(cleaned||revision!==token||seq<=displayed)return
-   if(!bytes?.length){
+   const valid=()=>!cleaned&&revision===token&&seq>displayed
+   const image=await readScrubFrame(lane,id,index,pts,valid)
+   if(!valid())return
+   if(!image){
     if(!drag||!video.seeking)video.currentTime=target
     return
    }
-   if(!lane.decoder){
-    lane.decoder=new VideoDecoder({
-     output:image=>{lane.image?.close();lane.image=image},
-     error:()=>{blocked=true}
-    })
-    // Each lossless Annex B packet starts with AUD, SPS, PPS and an independent IDR.
-    const codec='avc1.'+[...bytes.subarray(11,14)].map(n=>n.toString(16).padStart(2,'0')).join('')
-    lane.decoder.configure({codec,optimizeForLatency:true,hardwareAcceleration:'prefer-software'})
-   }
-   const decoder=lane.decoder
-   decoder.decode(new EncodedVideoChunk({type:'key',timestamp:Math.round(pts[index]*1e6),data:bytes,transfer:[bytes.buffer]}))
-   await decoder.flush()
-   const image=lane.image
-   if(cleaned||revision!==token||seq<=displayed)return
-   if(!image||image.displayWidth!==video.videoWidth||image.displayHeight!==video.videoHeight)throw Error(tr('原始尺寸不匹配'))
-   if(overlay.width!==image.displayWidth||overlay.height!==image.displayHeight){
-    overlay.width=image.displayWidth;overlay.height=image.displayHeight
-   }
-   ctx.drawImage(image,0,0)
-   displayed=seq;lastDraw=index;overlay.dataset.frame=index;overlay.hidden=false
+   if(image.displayWidth!==video.videoWidth||image.displayHeight!==video.videoHeight)throw Error(tr('原始尺寸不匹配'))
+   drawScrubFrame(overlay,ctx,image,index)
+   displayed=seq;lastDraw=index
   }catch{
    if(!cleaned){
     blocked=true;reveal()
@@ -316,7 +332,7 @@ function videoPlayer(v,stage,controls,mark,fallback){
   if(c==='reset'){v.start=v.end=null;toast(tr('已清除循环区间'))}
   loopUI()
  }
- v.player={step,seek,toggle,ticks,focus,loop,setRotation,mute:()=>{video.muted=!video.muted;if(!video.volume){video.volume=.8;video.muted=false}sound()},
+ v.player={step,seek,times:()=>points,toggle,ticks,focus,loop,setRotation,mute:()=>{video.muted=!video.muted;if(!video.volume){video.volume=.8;video.muted=false}sound()},
   dragging:()=>!!drag,
   waitFrame:async()=>{
    video.pause()
@@ -327,7 +343,10 @@ function videoPlayer(v,stage,controls,mark,fallback){
    return !cleaned&&!video.seeking&&video.readyState>=2
   }}
  v.dispose=()=>{
-  for(const lane of lanes){if(lane.decoder&&lane.decoder.state!=='closed')lane.decoder.close();lane.image?.close();lane.image=null}
+  if(cleaned)return
+  run('scrubStop',{id}).catch(()=>{})
+  for(const lane of lanes)closeScrubLane(lane)
+  queued=null;pts=[];points=[];overlay.width=overlay.height=0
   cleaned=true;revision++;clearTimeout(pollTimer);clearTimeout(seekTimer);clearTimeout(hideTimer)
   cancelAnimationFrame(clockRAF);cancelAnimationFrame(dragRAF);cancelAnimationFrame(paintRAF)
   light.onpointermove=null;light.classList.remove('focus','still')

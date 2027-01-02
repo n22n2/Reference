@@ -1,6 +1,6 @@
 {
   "name": "reference-desktop",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "private": true,
   "license": "MIT",
   "engines": {
@@ -10,7 +10,7 @@
     "setup": "npm ci --prefix src && node build/icon.js",
     "start": "electron src",
     "build": "node build/package.js",
-    "test": "node tests/library.js && node tests/run.js"
+    "test": "node tests/library.js && node tests/links.js && node tests/cache.js && node tests/run.js"
   },
   "devDependencies": {
     "electron": "39.8.10",
