@@ -8,11 +8,13 @@
 
 [▶ 紹介動画を見る](https://n22n2.github.io/Reference/?lang=ja#film) · 00:39 · [MP4 をダウンロード](https://n22n2.github.io/Reference/media/reference.mp4?v=4e5352ec) · [公式サイト](https://n22n2.github.io/Reference/?lang=ja)
 
-[Windows 10/11 x64 版をダウンロード](https://github.com/n22n2/Reference/releases/download/v1.5.0/Reference-1.5.0-windows-x64.zip) · 新しいフォルダーに ZIP 全体を展開して **Arcluva.exe** を起動します。Node.js は不要です。未署名のため、SHA-256 を確認してください。ウイルス対策ソフトの警告が出たら実行を中止してください。
+[Windows 10/11 x64 版をダウンロード](https://github.com/n22n2/Reference/releases/download/v1.5.1/Reference-1.5.1-windows-x64.zip) · 新しいフォルダーに ZIP 全体を展開して **Arcluva.exe** を起動します。Node.js は不要です。未署名のため、SHA-256 を確認してください。ウイルス対策ソフトの警告が出たら実行を中止してください。
 
 Windows 向けの写真・動画ライブラリ Reference は Arcluva に名称を変更しました。リポジトリと ZIP は従来の名前を使用します。更新前に旧版を終了し、ライブラリをバックアップしてください。既存のプロファイルと利用可能なライブラリを引き継ぎます。外部の元ファイルは別途バックアップしてください。旧版は参照に対応していません。
 
 **言語の変更**　左下の地球アイコンから **日本語** を選ぶか、**設定 → 言語 → 保存** を使います。選択は再起動後も保持され、フォルダー名、タグ、メモは変わりません。
+
+**1.5.1** · 単体プレビューや同期比較で ← または → を長押しすると、連続してコマ送りできます。キャッシュに空きがある場合は、周辺のフレームを元の解像度で先読みし、方向を切り替えたときの遅延を抑えます。
 
 ## 1.5 の新機能
 

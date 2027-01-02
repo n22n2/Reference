@@ -68,6 +68,7 @@ function studyTools(v,stage){
   strip.onclick=async e=>{
    const b=e.target.closest('button');if(!b)return
    const action=b.dataset.tool
+   v.player.flushStep()
    video.pause()
    if(action==='custom')return previewAction('timeMark')
    if(b.dataset.jump!=null){v.player.seek(a.marks[+b.dataset.jump].at,true);return}
@@ -114,6 +115,7 @@ function studyTools(v,stage){
  }
  tools.onclick=e=>{
   const b=e.target.closest('button');if(!b)return
+  v.player?.flushStep()
   b.blur()
   switch(b.dataset.tool){
    case 'float':video?.pause();return run('float',{id:v.a.id,time:video?.currentTime})

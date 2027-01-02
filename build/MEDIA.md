@@ -1,10 +1,10 @@
-# Media tools for Arcluva 1.5.0
+# Media tools for Arcluva 1.5.1
 
 The public Windows package ships an independent FFmpeg program. No changes were made to FFmpeg, x264 or libwebp source. The default npm build is for local use and uses a different executable. The Reference MIT license does not replace the licenses of these components.
 
 ## Source archive
 
-Download Reference-1.5.0-media-sources.zip from the [release](https://github.com/n22n2/Reference/releases/tag/v1.5.0). Verify SHA256SUMS.txt and the included archive checksums. Extract each input tarball in a clean directory with a short path without spaces. Check the FFmpeg detached signature against the key published by the [FFmpeg project](https://ffmpeg.org/download.html).
+Download Reference-1.5.1-media-sources.zip from the [release](https://github.com/n22n2/Reference/releases/tag/v1.5.1). Verify SHA256SUMS.txt and the included archive checksums. Extract each input tarball in a clean directory with a short path without spaces. Check the FFmpeg detached signature against the key published by the [FFmpeg project](https://ffmpeg.org/download.html).
 
 - ffmpeg.tar.xz and .asc from https://ffmpeg.org/releases/ffmpeg-8.1.4.tar.xz
 - x264.tar.gz from https://codeload.github.com/mirror/x264/tar.gz/31e19f92f00c7003fa115047ce50978bc98c3a0d

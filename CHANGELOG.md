@@ -2,6 +2,18 @@
 
 Arcluva (formerly Reference) uses semantic versions and annotated Git tags. A published tag points to the original release commit. Keep previous tags, release notes, checksums and downloads available. Publish corrections under a new version.
 
+## [1.5.1](https://github.com/n22n2/Reference/releases/tag/v1.5.1) · 2027-01-02
+
+### Fixed
+
+- Holding the arrow keys could leave the preview frozen on long-GOP video, particularly 4K clips. Single and synchronized previews now reuse decoders and prepare nearby lossless frames within the existing cache budget.
+- Rapid changes of direction now follow the requested frame. Playback and capture apply any pending step first.
+
+### Changed
+
+- The window title and Windows application description now use **Arcluva** in every language. The original blue-violet icon is unchanged.
+- The library format and default 1 GiB cache limit are unchanged. Extract the full ZIP into a new folder and keep your originals and library backed up.
+
 ## [1.5.0](https://github.com/n22n2/Reference/releases/tag/v1.5.0) · 2027-01-02
 
 ### Added

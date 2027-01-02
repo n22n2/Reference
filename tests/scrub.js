@@ -57,6 +57,11 @@ module.exports=async function testScrub(win,lib,call){
    assert(result.t>=r.times[ix]&&result.t<r.times[ix+1]&&!result.seeking)
    assert(displayed!==null&&Math.abs(displayed-r.times[ix])<.001,'wrong decoded frame')
   }
+  // An immediate reversal must advance from the logical target, even if a
+  // previous native seek has not returned. Capture must wait for that target.
+  assert(await exec("(async()=>{for(let i=0;i<14;i++)viewer.player.step(1);for(let i=0;i<9;i++)viewer.player.step(-1);return viewer.player.waitFrame()})()"))
+  ix+=5
+  assert(Math.abs(await readFrame()-r.times[ix])<.001,'rapid direction change missed target')
   await exec("window.oldTime=$('#stage video').currentTime")
   const fine=(type,t)=>win.webContents.sendInputEvent({type,x:x(t),y,button:'left',modifiers:['shift',...(type==='mouseMove'?['leftButtonDown']:[])],clickCount:1})
   fine('mouseDown',.4);await delay(50);fine('mouseMove',.6);await delay(50);fine('mouseUp',.6);await delay(100);for(let j=0;j<60&&(await status()).seeking;j++)await delay(40)

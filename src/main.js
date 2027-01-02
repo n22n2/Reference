@@ -157,6 +157,7 @@ async function call(action,x={}){
   })
   case 'scrubStop':if(typeof x.id==='string')scrub.stop(x.id);return
   case 'scrubStart':return scrub.start(lib,a)
+  case 'scrubFocus':return scrub.focus(x.id,x.frame,x.direction)
   case 'scrubState':return scrub.state(x.id,x.known,x.hasTimes)
   case 'language':{
    if(typeof x!=='string'||!Object.hasOwn(I18n.languages,x))throw Error('Unknown language')
@@ -246,8 +247,8 @@ app.whenReady().then(async()=>{
   if(!a)return new Response('',{status:404})
   try{
    if(u.hostname==='scrub'){
-    const data=await scrub.read(a.id,Number(u.searchParams.get('frame')))
-    if(!data)return new Response(null,{status:404,headers:{'Access-Control-Allow-Origin':'*'}})
+    const data=await scrub.read(a.id,Number(u.searchParams.get('frame')),u.searchParams.has('exact'))
+    if(!data)return new Response(null,{status:u.searchParams.has('exact')?204:404,headers:{'Access-Control-Allow-Origin':'*','Cache-Control':'no-store'}})
     return new Response(data.buffer,{headers:{'Content-Type':'application/octet-stream','Access-Control-Allow-Origin':'*','Cache-Control':'no-store'}})
    }
    if(u.hostname==='file'&&['video','audio'].includes(a.kind)){

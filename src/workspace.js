@@ -6,7 +6,7 @@ function compareTrack(t,alive){
  canvas.hidden=true;canvas.className='compareFrame'
  m.parentElement.append(canvas)
  const ctx=canvas.getContext('2d',{alpha:false})
- let pts=[],pollTimer=0,disposed=false,revision=0
+ let pts=[],pollTimer=0,disposed=false,revision=0,ready=false,lastPrime=-Infinity
  let nativeTarget=null,issued=null,drawn=-1,hideId=0
  const valid=()=>!disposed&&alive()
  async function poll(){
@@ -16,6 +16,7 @@ function compareTrack(t,alive){
    if(r.times?.length&&Math.abs(r.times.at(-1)-(m.duration||t.a.duration))<Math.max(1,2/(t.a.fps||30)))t.times=r.times
    if(r.pts?.length)pts.push(...r.pts)
    if(r.done&&!r.available)pts=[]
+   ready=!!r.done&&!!pts.length&&pts.length<t.times.length
    if(!r.done)pollTimer=setTimeout(poll,135)
   }catch{} // Native seeking remains available without a cache.
  }
@@ -51,31 +52,40 @@ function compareTrack(t,alive){
   // Seek inside a presentation interval, including VFR and non-zero offsets.
   return ts[i]+Math.max(0,(ts[i+1]??m.duration)-ts[i])*.35
  }
- function settle(at){
+ function prime(at,direction=0){
+  if(!ready||direction&&performance.now()-lastPrime<140)return
+  lastPrime=performance.now()
+  run('scrubFocus',{id:t.a.id,frame:frameAt(t.times,at),direction}).catch(()=>{})
+ }
+ function settle(at,final=false){
   revision++
+  if(final)prime(at)
   nativeSeek(sourceTime(at))
  }
- async function sample(at,allowNearby){
+ async function sample(at,allowNearby,direction){
   if(!valid()||m.readyState<1)return
   const exact=t.times.length?t.times[frameAt(t.times,at)]:at
   let index=frameAt(pts,exact)
   if(allowNearby&&index+1<pts.length&&pts[index+1]-exact<exact-pts[index])index++
   // Only continuous dragging can use sparse, full-resolution samples.
   const tolerance=allowNearby ? .065 : .0001
-  if(lane.failed||!ctx||!m.videoWidth||!pts.length||Math.abs(pts[index]-exact)>tolerance){
+  const patch=ready&&!allowNearby&&Math.abs(pts[index]-exact)>tolerance
+  if(patch){prime(at,direction);index=frameAt(t.times,at)}
+  if(lane.failed||!ctx||!m.videoWidth||!pts.length||(!patch&&Math.abs(pts[index]-exact)>tolerance)){
    settle(at);return
   }
-  cancelAnimationFrame(hideId);nativeTarget=null
-  if(index===drawn)return
+  const key=patch?-index-2:index
+  if(key===drawn){cancelAnimationFrame(hideId);nativeTarget=null;return}
   const token=revision,relevant=()=>valid()&&token===revision
   try{
-   const frame=await readScrubFrame(lane,t.a.id,index,pts,relevant)
+   const frame=await readScrubFrame(lane,t.a.id,index,patch?t.times:pts,relevant,patch)
    if(!relevant())return
    if(!frame){settle(at);return}
    if(frame.displayWidth!==m.videoWidth||frame.displayHeight!==m.videoHeight)throw Error('Frame dimensions')
    return ()=>{
     if(!relevant())return
-    drawScrubFrame(canvas,ctx,frame,index);drawn=index
+    cancelAnimationFrame(hideId);nativeTarget=null
+    drawScrubFrame(canvas,ctx,frame,index);drawn=key
    }
   }catch{
    if(relevant()){lane.failed=true;settle(at)}
@@ -109,7 +119,7 @@ function workspace(mode){
  const tiles=new Map()
  const b=(cmd,ico,label='',tip=label)=>`<button data-w="${cmd}" title="${esc(tr(tip))}">${icon(ico)}${label?'<span>'+esc(tr(label))+'</span>':''}</button>`
  const v=viewer={workspace:true,dispose,keys}
- let settleTimer=0,moveRAF=0,dragging=false,decoding=false,pending=false,coarse=false
+ let settleTimer=0,moveRAF=0,dragging=false,decoding=false,pending=false,coarse=false,direction=0
  light.hidden=false;light.classList.add('workspace')
  light.innerHTML=`<div class="bar">
  ${b('exit','arrow-left','素材库')}<span class="rule"></span>
@@ -330,7 +340,7 @@ function workspace(mode){
   for(const t of list){
    const label=(t.offset>0?'+':'')+t.offset+' f',out=$('output',t.box)
    if(out.textContent!==label)out.textContent=label
-   if(preview)t.track.settle(position(t))
+   if(preview)t.track.settle(position(t),true)
    else{
     t.track.reset()
     if(t.video.readyState&&Math.abs(t.video.currentTime-position(t))>.0001)t.video.currentTime=position(t)
@@ -345,16 +355,17 @@ function workspace(mode){
   pending=false;decoding=true
   const list=movies()
   try{
-   const paints=await Promise.all(list.map(t=>t.track.sample(position(t),coarse)))
+   const paints=await Promise.all(list.map(t=>t.track.sample(position(t),coarse,direction)))
    for(const paint of paints)paint?.()
   }finally{
    for(const t of list)t.track.releaseFrame()
    decoding=false
-   if(pending&&viewer===v&&!playing)moveRAF=requestAnimationFrame(paintGroup)
+   if(pending&&viewer===v&&!playing)paintGroup()
   }
  }
  function scrubTo(at,continuous=false){
   stop()
+  direction=Math.sign(at-seconds)
   seconds=clamp(at,0,limit)
   displays()
   pending=true;coarse=continuous

@@ -6,7 +6,7 @@ module.exports=async(win,call,lib)=>{
   fs.writeFileSync(p.join(dir,name+'.png'),(await win.webContents.capturePage()).toPNG())
  }
  await wait(600)
- if(!process.env.REFERENCE_RESTART)assert.equal(win.getTitle(),'Arcluva · 弧光')
+ assert.equal(win.getTitle(),'Arcluva')
  if(!process.env.REFERENCE_RESTART)assert.equal(lib.all.size,0)
  switch(process.env.REFERENCE_SUITE){
   case 'grid':await require('./grid')(win,lib,call,snap);break

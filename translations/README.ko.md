@@ -8,11 +8,13 @@
 
 [▶ 소개 영상 보기](https://n22n2.github.io/Reference/?lang=ko#film) · 00:39 · [MP4 다운로드](https://n22n2.github.io/Reference/media/reference.mp4?v=4e5352ec) · [웹사이트](https://n22n2.github.io/Reference/?lang=ko)
 
-[Windows 10/11 x64 다운로드](https://github.com/n22n2/Reference/releases/download/v1.5.0/Reference-1.5.0-windows-x64.zip) · 새 폴더에 ZIP 전체를 풀고 **Arcluva.exe**를 실행하세요. Node.js는 필요 없습니다. 서명되지 않은 버전이므로 SHA-256을 확인하고 백신 경고가 뜨면 실행을 중지하세요.
+[Windows 10/11 x64 다운로드](https://github.com/n22n2/Reference/releases/download/v1.5.1/Reference-1.5.1-windows-x64.zip) · 새 폴더에 ZIP 전체를 풀고 **Arcluva.exe**를 실행하세요. Node.js는 필요 없습니다. 서명되지 않은 버전이므로 SHA-256을 확인하고 백신 경고가 뜨면 실행을 중지하세요.
 
 Windows용 사진 및 동영상 라이브러리 Reference가 Arcluva로 이름을 바꿨습니다. 저장소와 ZIP 이름은 그대로입니다. 업데이트하기 전에 이전 앱을 닫고 라이브러리를 백업하세요. 기존 프로필과 연결된 라이브러리를 다시 사용합니다. 외부 원본은 별도로 백업하세요. 이전 버전은 원본 연결을 지원하지 않습니다.
 
 **언어 변경**　왼쪽 아래 지구본을 눌러 **한국어**를 선택하거나 **설정 → 언어 → 저장**을 이용하세요. 다시 실행해도 선택한 언어가 유지됩니다. 폴더 이름, 태그, 메모는 바뀌지 않습니다.
+
+**1.5.1** · 단일 영상이나 동기화 비교 화면에서 ← 또는 →를 길게 눌러 프레임 단위로 이동하세요. 캐시 여유 공간이 있으면 주변 프레임을 원본 해상도로 미리 디코딩해 방향을 바꿀 때의 지연을 줄입니다.
 
 ## 1.5의 새 기능
 

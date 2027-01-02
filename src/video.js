@@ -14,15 +14,15 @@ function frameAt(points,t){
  return Math.max(0,low-1)
 }
 // Shared by the single viewer and comparison. Each lane owns one in-flight frame.
-async function readScrubFrame(lane,id,index,pts,valid){
+async function readScrubFrame(lane,id,index,pts,valid,exact=false){
  const {signal}=lane.controller??=new AbortController()
- const response=await fetch('shelf://scrub/'+id+'?frame='+index,{signal})
+ const response=await fetch('shelf://scrub/'+id+'?frame='+index+(exact?'&exact=1':''),{signal})
  const bytes=response.ok?new Uint8Array(await response.arrayBuffer()):null
  if(!valid()||!bytes?.length)return null
  if(!lane.decoder){
   lane.decoder=new VideoDecoder({
-   output:image=>{lane.image?.close();lane.image=image},
-   error:()=>{lane.failed=true}
+   output:image=>{lane.image?.close();lane.image=image;lane.complete?.()},
+   error:()=>{lane.failed=true;lane.complete?.()}
   })
   // Each lossless Annex B packet starts with AUD, SPS, PPS and an independent IDR.
   const codec='avc1.'+[...bytes.subarray(11,14)].map(n=>n.toString(16).padStart(2,'0')).join('')
@@ -30,10 +30,23 @@ async function readScrubFrame(lane,id,index,pts,valid){
  }
  const decoder=lane.decoder
  decoder.decode(new EncodedVideoChunk({type:'key',timestamp:Math.round(pts[index]*1e6),data:bytes,transfer:[bytes.buffer]}))
- await decoder.flush()
+ // A flush for every IDR drains the decoder pipeline and forces a reset.
+ // Keep it warm on low-latency decoders. Drain buffered implementations on timeout.
+ let timer
+ const ready=new Promise(resolve=>{
+  lane.complete=resolve
+  timer=setTimeout(resolve,lane.buffered?0:70)
+ })
+ await ready
+ clearTimeout(timer);lane.complete=null
+ if(!lane.image&&decoder.state==='configured'){
+  lane.buffered=true
+  await decoder.flush()
+ }
  return lane.image
 }
 function closeScrubLane(lane){
+ lane.complete?.()
  lane.controller?.abort()
  if(lane.decoder&&lane.decoder.state!=='closed')lane.decoder.close()
  lane.image?.close();lane.image=null
@@ -75,7 +88,14 @@ function videoPlayer(v,stage,controls,mark,fallback){
  const line=$('#timeline'),knob=$('.knob'),bubble=$('.bubble'),clock=$('#clock'),elapsed=$('.played'),count=$('#frameNo'),region=$('.region'),hint=$('.cacheHint')
  let duration=a.duration||0,cleaned=false,drag=null,target=0
  let points=[],pts=[],seekTimer=0,pollTimer=0,clockRAF=0,dragRAF=0,paintRAF=0,seekSerial=0
- let nativePending=null,pausedAt=null,hideTimer=0,blurTimer=0,checkFrame=false
+ let nativePending=null,pausedAt=null,hideTimer=0,blurTimer=0,checkFrame=false,stepping=false
+ let focusTimer=0,lastFocus=0
+ function prime(direction=0,at=stepping?target:video.currentTime){
+  if(!video.paused||drag||cleaned||!points.length||!pts.length||pts.length===points.length)return
+  if(direction&&performance.now()-lastFocus<125)return
+  lastFocus=performance.now()
+  run('scrubFocus',{id,frame:frameAt(points,at),direction}).catch(()=>{})
+ }
  const rate=a.fps||30
  const lastTime=()=>points.length?Math.min(duration-.0001,points.at(-1)+.4/rate):Math.max(0,duration-.5/rate)
  function syncClock(t){
@@ -118,8 +138,9 @@ function videoPlayer(v,stage,controls,mark,fallback){
    if(r.times&&Math.abs(r.times.at(-1)-duration)<Math.max(1,2/rate))points=r.times
    if(r.pts)pts.push(...r.pts)
    if(r.done&&!r.available)pts=[]
-   if(!drag)syncClock(video.currentTime)
-   if(r.done){hint.textContent='';return}
+   if(!drag&&!stepping)syncClock(video.currentTime)
+   if(r.done){hint.textContent='';prime();return}
+   if(video.paused&&pts.length>=8&&pts[1]>points[1])prime()
    hint.textContent=tr('原尺寸缓存')+' '+Math.min(99,Math.round(100*(pts.at(-1)||0)/(duration||1)))+'%'
    pollTimer=setTimeout(poll,135)
   }catch{hint.textContent=''}
@@ -136,9 +157,9 @@ function videoPlayer(v,stage,controls,mark,fallback){
   lanes.push(lane)
   return lane
  }
- function paint(index){
+ function paint(index,exact=false){
   if(blocked||cleaned)return
-  const request={index,token:revision,seq:++sequence}
+  const request={index,exact,token:revision,seq:++sequence}
   queued=request
   pump()
  }
@@ -148,22 +169,22 @@ function videoPlayer(v,stage,controls,mark,fallback){
   if(!lane)return
   const request=queued
   queued=null
-  if(request.index===lastDraw&&!overlay.hidden){displayed=request.seq;return}
+  if(!request.exact&&request.index===lastDraw&&!overlay.hidden){displayed=request.seq;return}
   decode(lane,request)
  }
- async function decode(lane,{index,token,seq}){
+ async function decode(lane,{index,token,seq,exact}){
   lane.busy=true
   try{
    const valid=()=>!cleaned&&revision===token&&seq>displayed
-   const image=await readScrubFrame(lane,id,index,pts,valid)
+   const image=await readScrubFrame(lane,id,index,exact?points:pts,valid,exact)
    if(!valid())return
    if(!image){
-    if(!drag||!video.seeking)video.currentTime=target
+    if(seq===sequence&&!video.seeking&&Math.abs(video.currentTime-target)>.001)video.currentTime=target
     return
    }
    if(image.displayWidth!==video.videoWidth||image.displayHeight!==video.videoHeight)throw Error(tr('原始尺寸不匹配'))
    drawScrubFrame(overlay,ctx,image,index)
-   displayed=seq;lastDraw=index
+   displayed=seq;lastDraw=exact?-1:index
   }catch{
    if(!cleaned){
     blocked=true;reveal()
@@ -179,11 +200,11 @@ function videoPlayer(v,stage,controls,mark,fallback){
  }
  function completed(){
   if(cleaned)return
-  if(drag&&nativePending!=null){
+  if(video.seeking)return
+  if((drag||stepping)&&nativePending!=null){
    let t=nativePending;nativePending=null
    if(Math.abs(video.currentTime-t)>.001){video.currentTime=t;return}
   }
-  if(video.seeking)return
   if(checkFrame&&video.paused&&!drag&&points.length&&video.readyState>=2){
    checkFrame=false
    // Some decoders round timestamps on frame boundaries. Match the image, not only the clock.
@@ -201,17 +222,20 @@ function videoPlayer(v,stage,controls,mark,fallback){
     }
    }catch{}
   }
-  if(!drag){pausedAt=video.currentTime;syncClock(video.currentTime)}
+  if(stepping&&Math.abs(video.currentTime-target)>.001)return
+  if(!drag){stepping=false;pausedAt=video.currentTime;syncClock(video.currentTime);prime()}
   if(!drag||Math.abs(video.currentTime-target)<.001){
    const serial=seekSerial
    cancelAnimationFrame(paintRAF)
    paintRAF=requestAnimationFrame(()=>{if(!cleaned&&!video.seeking&&serial===seekSerial)reveal()})
   }
  }
- function seek(t,final){
+ function seek(t,final,direction=0){
   if(!duration||video.readyState<1)return
   clearTimeout(seekTimer);seekSerial++;checkFrame=final
+  stepping=!!direction
   target=clamp(t,0,lastTime());pausedAt=target
+  if(final)prime(direction,target)
   syncClock(target)
   let i=frameAt(pts,target)
   const exact=points.length?points[frameAt(points,target)]:target
@@ -219,9 +243,18 @@ function videoPlayer(v,stage,controls,mark,fallback){
   const covered=!blocked&&pts.length&&video.videoWidth&&Math.abs(pts[i]-exact)<Math.max(.05,(pts[i+1]-pts[i])||0,(pts[i]-pts[i-1])||0)
   // A single frame step must never briefly display a neighbouring cached sample.
   if(covered&&(!final||Math.abs(pts[i]-exact)<.0001))paint(i)
+  else if(final&&!blocked&&pts.length&&points.length&&pts.length<points.length)paint(frameAt(points,target),true)
+  else if(stepping){queued=null}
   else{revision++;queued=null}
   if(final){
    nativePending=null
+   if(stepping&&video.seeking){
+    nativePending=target
+    // Don't restart the long-GOP seek on every repeated key. On release,
+    // bypass any obsolete seek so capture and playback see the final frame.
+    seekTimer=setTimeout(flushStep,72)
+    return
+   }
    video.currentTime=target
    if(!video.seeking)completed()
   }else if(!covered){
@@ -233,14 +266,20 @@ function videoPlayer(v,stage,controls,mark,fallback){
    seekTimer=setTimeout(()=>{if(!cleaned&&drag){video.currentTime=target;if(!video.seeking)completed()}},70)
   }
  }
+ function flushStep(){
+  if(!stepping||nativePending==null||cleaned)return
+  nativePending=null
+  video.currentTime=target
+  if(!video.seeking)completed()
+ }
  function step(n){
   video.pause()
-  let t=pausedAt!=null&&video.seeking?pausedAt:video.currentTime
+  let t=pausedAt!=null&&(stepping||video.seeking)?pausedAt:video.currentTime
   if(points.length){
    const i=clamp(frameAt(points,t)+n,0,points.length-1)
    t=insideFrame(i)
   }else t+=n/rate
-  seek(t,true)
+  seek(t,true,n)
  }
  function pointerTime(e){
   const box=line.getBoundingClientRect()
@@ -264,7 +303,7 @@ function videoPlayer(v,stage,controls,mark,fallback){
  line.onpointerdown=e=>{
   if(e.button!==0||!duration||video.readyState<1)return
   e.preventDefault();video.pause();line.setPointerCapture(e.pointerId)
-  const t=e.shiftKey?video.currentTime:pointerTime(e)
+  const t=e.shiftKey?(stepping?target:video.currentTime):pointerTime(e)
   drag={x:e.clientX,t,last:t,fine:e.shiftKey};line.classList.add('scrubbing')
   schedule(e)
  }
@@ -289,11 +328,15 @@ function videoPlayer(v,stage,controls,mark,fallback){
  $('#speed').onchange=e=>{video.playbackRate=+e.target.value;e.target.blur()}
  video.onseeked=completed
  video.onplay=()=>{
-  pausedAt=null
+  if(stepping&&nativePending!=null)video.currentTime=target
+  stepping=false;nativePending=null;pausedAt=null
   if(!video.seeking)reveal()
   setIcon('pause','pause');cancelAnimationFrame(clockRAF);tick()
  }
- video.onpause=()=>{setIcon('pause','play');if(!drag)syncClock(video.currentTime)}
+ video.onpause=()=>{
+  setIcon('pause','play');if(!drag&&!stepping)syncClock(video.currentTime)
+  clearTimeout(focusTimer);focusTimer=setTimeout(()=>prime(),110)
+ }
  video.onloadedmetadata=()=>{
   duration=Number.isFinite(video.duration)?video.duration:duration
   line.setAttribute('aria-valuemax',duration)
@@ -308,6 +351,7 @@ function videoPlayer(v,stage,controls,mark,fallback){
  stage.ondblclick=()=>focus()
  function toggle(){
   if(drag)return
+  flushStep()
   if(video.paused)video.play().catch(()=>{})
   else video.pause()
  }
@@ -332,10 +376,11 @@ function videoPlayer(v,stage,controls,mark,fallback){
   if(c==='reset'){v.start=v.end=null;toast(tr('已清除循环区间'))}
   loopUI()
  }
- v.player={step,seek,times:()=>points,toggle,ticks,focus,loop,setRotation,mute:()=>{video.muted=!video.muted;if(!video.volume){video.volume=.8;video.muted=false}sound()},
+ v.player={step,seek,flushStep,times:()=>points,toggle,ticks,focus,loop,setRotation,mute:()=>{video.muted=!video.muted;if(!video.volume){video.volume=.8;video.muted=false}sound()},
   dragging:()=>!!drag,
   waitFrame:async()=>{
    video.pause()
+   flushStep()
    if(video.seeking||video.readyState<2)await new Promise(resolve=>{
     const done=()=>{clearTimeout(blurTimer);video.removeEventListener('seeked',done);resolve()}
     video.addEventListener('seeked',done);blurTimer=setTimeout(done,1800)
@@ -347,7 +392,7 @@ function videoPlayer(v,stage,controls,mark,fallback){
   run('scrubStop',{id}).catch(()=>{})
   for(const lane of lanes)closeScrubLane(lane)
   queued=null;pts=[];points=[];overlay.width=overlay.height=0
-  cleaned=true;revision++;clearTimeout(pollTimer);clearTimeout(seekTimer);clearTimeout(hideTimer)
+  cleaned=true;revision++;clearTimeout(pollTimer);clearTimeout(seekTimer);clearTimeout(hideTimer);clearTimeout(focusTimer)
   cancelAnimationFrame(clockRAF);cancelAnimationFrame(dragRAF);cancelAnimationFrame(paintRAF)
   light.onpointermove=null;light.classList.remove('focus','still')
   video.onpause=video.onplay=video.onseeked=video.onerror=video.onloadedmetadata=null

@@ -8,11 +8,13 @@
 
 [▶ 观看宣传片](https://n22n2.github.io/Reference/?lang=zh#film) · 00:39 · [下载 MP4](https://n22n2.github.io/Reference/media/reference.mp4?v=4e5352ec) · [官网](https://n22n2.github.io/Reference/?lang=zh)
 
-[下载 Windows 10/11 x64 免安装版](https://github.com/n22n2/Reference/releases/download/v1.5.0/Reference-1.5.0-windows-x64.zip) · 完整解压到新文件夹，打开 **Arcluva.exe** 即可，无需安装 Node.js。此版未签名，请先核对 SHA-256。如遇安全软件报警，请停止运行并核查。
+[下载 Windows 10/11 x64 免安装版](https://github.com/n22n2/Reference/releases/download/v1.5.1/Reference-1.5.1-windows-x64.zip) · 完整解压到新文件夹，打开 **Arcluva.exe** 即可，无需安装 Node.js。此版未签名，请先核对 SHA-256。如遇安全软件报警，请停止运行并核查。
 
 **从 Reference 升级**　弧光 Arcluva 是 Reference 的新名称。仓库和压缩包沿用 Reference 命名。升级前请关闭旧版、备份素材库。软件会沿用原配置和可用的素材库。外部原件需单独备份，旧版无法识别引用。
 
 **切换语言**　点击左下角的地球图标，选择简体中文、English、Русский、한국어 或 日本語。也可以打开「设置 → 语言」，选择后保存。软件会记住选择，文件夹名、标签和备注保持原样。可选扩展跟随浏览器语言。
+
+**1.5.1** · 在单片预览或同步对比中按住 ← 或 → 连续逐帧查看。缓存有余量时，Arcluva 会按原尺寸预先解码附近帧，减少长按和快速换向时的卡顿。
 
 ## 1.5 新功能
 

@@ -8,23 +8,25 @@
 
 [▶ Watch the film](https://n22n2.github.io/Reference/?lang=en#film) · 00:39 · [Download MP4](https://n22n2.github.io/Reference/media/reference.mp4?v=4e5352ec)
 
-[![Download Arcluva 1.5.0 for Windows x64](docs/media/download.svg)](https://github.com/n22n2/Reference/releases/download/v1.5.0/Reference-1.5.0-windows-x64.zip)
+[![Download Arcluva 1.5.1 for Windows x64](docs/media/download.svg)](https://github.com/n22n2/Reference/releases/download/v1.5.1/Reference-1.5.1-windows-x64.zip)
 
-[v1.5.0](https://github.com/n22n2/Reference/releases/tag/v1.5.0) · [Website](https://n22n2.github.io/Reference/?lang=en) · [All releases](https://github.com/n22n2/Reference/releases) · [SHA-256](https://github.com/n22n2/Reference/releases/download/v1.5.0/SHA256SUMS.txt) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
+[v1.5.1](https://github.com/n22n2/Reference/releases/tag/v1.5.1) · [Website](https://n22n2.github.io/Reference/?lang=en) · [All releases](https://github.com/n22n2/Reference/releases) · [SHA-256](https://github.com/n22n2/Reference/releases/download/v1.5.1/SHA256SUMS.txt) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
 
 ## Get started
 
-[Download for Windows 10/11 x64](https://github.com/n22n2/Reference/releases/download/v1.5.0/Reference-1.5.0-windows-x64.zip) · Extract the entire ZIP into a new folder and open **Arcluva.exe**. No Node.js required. The build is unsigned. Verify SHA-256 before use. If antivirus software raises an alert, stop and investigate.
+[Download for Windows 10/11 x64](https://github.com/n22n2/Reference/releases/download/v1.5.1/Reference-1.5.1-windows-x64.zip) · Extract the entire ZIP into a new folder and open **Arcluva.exe**. No Node.js required. The build is unsigned. Verify SHA-256 before use. If antivirus software raises an alert, stop and investigate.
 
 **Upgrading from Reference?** Arcluva is the new name. The GitHub repository and ZIP retain the Reference name. Close the old app and back up your library first. Arcluva reuses your previous profile and library when available. Keep external originals backed up separately. Older versions cannot use linked media.
 
-To verify the ZIP, open PowerShell in your download folder and compare the result with the matching line in [SHA256SUMS.txt](https://github.com/n22n2/Reference/releases/download/v1.5.0/SHA256SUMS.txt).
+To verify the ZIP, open PowerShell in your download folder and compare the result with the matching line in [SHA256SUMS.txt](https://github.com/n22n2/Reference/releases/download/v1.5.1/SHA256SUMS.txt).
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath .\Reference-1.5.0-windows-x64.zip
+Get-FileHash -Algorithm SHA256 -LiteralPath .\Reference-1.5.1-windows-x64.zip
 ```
 
 **Language** — Click the globe at the bottom left and choose English, Simplified Chinese, Russian, Korean, or Japanese. You can also use **Settings → Language → Save**. Arcluva remembers your choice. Switching languages leaves folder names, tags, and notes untouched. The optional extension follows your browser language.
+
+**1.5.1** · Hold ← or → to step through a clip or a synchronized comparison. Arcluva prepares nearby frames at source resolution when cache space is available. Stopping or reversing direction no longer leaves the preview waiting for every earlier seek.
 
 ### What’s new in 1.5
 

@@ -116,8 +116,25 @@ async function run(){
   const size=await scrub.usage(lib)
   assert.equal(size.activeFiles,4)
   assert(size.bytes<=128*MiB)
+  // A sparse track can use spare bytes for a dense neighbourhood. The extra
+  // packets must represent the original frame, not the nearest coarse sample.
+  await scrub.configure(lib,512)
+  const id=high[0].id,frame=79
+  assert(!reduced[0].pts.includes(reduced[0].times[frame]))
+  scrub.focus(id,frame)
+  let packet
+  for(let n=0;n<200&&!packet;n++){
+   await delay(20)
+   packet=await scrub.read(id,frame,true)
+  }
+  assert(packet?.length,'dense frame unavailable')
+  const original=execFileSync(ff,['-loglevel','error','-i',dense,'-vf','select=eq(n\\,79)','-frames:v','1','-f','rawvideo','-pix_fmt','yuv420p','pipe:1'],{windowsHide:true})
+  assert(decode(packet).equals(original),'dense frame pixels must match')
+  assert((await scrub.usage(lib)).bytes<=512*MiB)
   scrub.stop()
   await scrub.clear(lib)
+  assert(!fs.readdirSync(dir).some(x=>x.startsWith('arcluva-')))
+  await scrub.configure(lib,128)
   scrub.select(lib,high,true)
   const writing=()=>fs.readdirSync(dir).some(x=>x.startsWith('arcluva-'))
   for(let n=0;n<500&&!writing();n++)await delay(5)

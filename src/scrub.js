@@ -96,6 +96,7 @@ async function trim(lib,limit){
 }
 function cancel(j){
  jobs.delete(j.id)
+ discardWindow(j)
  for(const child of j.children)child.kill()
  if(deferred.has(j.lib))schedule(async()=>{
   if(deferred.has(j.lib)&&(await trim(j.lib,budget(j.lib)*MiB)).total<=budget(j.lib)*MiB)deferred.delete(j.lib)
@@ -130,14 +131,17 @@ function state(id,known=0,hasTimes=false){
  if(!j)return {done:true}
  return {done:j.done,available:!!j.pts.length,pts:j.pts.slice(known),times:hasTimes||!j.times.length?null:j.times}
 }
-async function read(id,i){
+async function read(id,i,exact=false){
  const j=jobs.get(id)
- if(!j||!Number.isInteger(i)||i<0||i>=j.pts.length)return
- const start=j.offsets[i],size=j.offsets[i+1]-start
+ const source=exact?j?.window:j
+ if(!source||!Number.isInteger(i))return
+ if(exact)i-=source.first
+ if(i<0||i>=source.offsets.length-1)return
+ const start=source.offsets[i],size=source.offsets[i+1]-start
  if(!(size>0&&size<=MAX_FRAME))return
  let handle
  try{
-  handle=await f.open(j.current,'r')
+  handle=await f.open(source.current,'r')
   const data=Buffer.allocUnsafeSlow(size)
   let done=0
   while(done<size){
@@ -145,7 +149,7 @@ async function read(id,i){
    if(!bytesRead)return
    done+=bytesRead
   }
-  if(current(j))return data
+  if(current(j)&&(!exact||source===j.window))return data
  }catch{}finally{await handle?.close().catch(()=>{})}
 }
 function purge(lib,ids){
@@ -167,10 +171,12 @@ function purge(lib,ids){
   }
  }).catch(()=>{})
 }
-function processVideo(j,source,args,onLine){
+function processVideo(j,source,args,onLine,window=null){
  return new Promise(resolve=>{
   if(!current(j))return resolve(false)
-  const child=spawn(ffmpeg,['-nostdin','-hide_banner','-loglevel','error','-protocol_whitelist','file,pipe','-threads',j.compare?'2':'8','-i',source,'-map','0:v:0','-an','-sn','-dn',...args],{cwd:path.dirname(j.file),windowsHide:true,stdio:['ignore','pipe','ignore']})
+  const input=window?['-ss',window.at.toFixed(6)]:[]
+  const child=spawn(ffmpeg,['-nostdin','-hide_banner','-loglevel','error','-protocol_whitelist','file,pipe','-threads',j.compare?'2':'8',...input,'-i',source,'-map','0:v:0','-an','-sn','-dn',...args],{cwd:path.dirname(j.file),windowsHide:true,stdio:['ignore','pipe','ignore']})
+  if(window)window.child=child
   j.children.add(child)
   const timeout=setTimeout(()=>child.kill(),180000)
   child.on('error',()=>resolve(false))
@@ -237,6 +243,68 @@ async function reserve(j,a,tmp){
  staging.set(tmp,limit)
  return limit
 }
+function intra(j,name){
+ return ['-vsync','0','-c:v','libx264','-threads',j.compare?'3':'9','-pix_fmt','+yuv420p','-preset','ultrafast','-qp','0','-g','1','-x264-params','aud=1:sliced-threads=1:slices=12','-f','tee','[f=h264]'+name+'|[f=framecrc]pipe:1']
+}
+// Keep a dense, temporary patch around the inspection point of a sampled clip.
+// It may use spare budget only. Never evict a warm clip to speculate on a step.
+function discardWindow(j){
+ const w=j.window
+ if(!w)return
+ j.window=null
+ w.child?.kill()
+ schedule(async()=>{
+  await w.finished
+  await f.unlink(w.current).catch(()=>{})
+  staging.delete(w.current)
+ })
+}
+function focus(id,i,direction=0){
+ const j=jobs.get(id)
+ if(!j||j.noPatch||!j.current||!budget(j.lib)||!Number.isInteger(i)||i<0||i>=j.times.length||!j.pts.length||j.pts.length===j.times.length)return
+ if(!j.done&&(j.compare||j.pts.length<8||j.pts[1]===j.times[1]))return
+ const w=j.window
+ if(w&&i>=w.first&&i<w.end)return
+ if(j.pendingWindow||Date.now()<(j.retryAt||0)&&(direction||!w))return
+ j.retryAt=Date.now()+450
+ discardWindow(j)
+ j.pendingWindow=true
+ schedule(async()=>{
+  if(!current(j)||!j.pts.length||!budget(j.lib))return
+  const limit=budget(j.lib)*MiB
+  const dir=path.dirname(j.file)
+  if(!await regularDirectory(dir))return
+  const disk=await f.statfs(dir)
+  const {total}=await trim(j.lib,limit)
+  const cap=Math.min(Math.floor(256*MiB/jobs.size),limit-total,Math.floor((disk.bavail*disk.bsize-1024*MiB)/jobs.size))
+  const avg=j.offsets.at(-1)/j.pts.length
+  const count=Math.min(120,Math.floor(cap/(avg*1.12)))
+  if(!Number.isFinite(count)||count<8||!current(j)||j.window)return
+  const before=direction>0 ? .18 : direction<0 ? .82 : .5
+  const first=Math.max(0,Math.min(j.times.length-count,i-Math.floor(count*before)))
+  const name='arcluva-'+id+'-'+require('node:crypto').randomUUID()+'.part'
+  const at=Math.max(0,j.times[first]-.0001)
+  const patch=j.window={current:path.join(dir,name),first,at,offsets:[0],end:Math.min(first+count,j.times.length)}
+  staging.set(patch.current,cap)
+  let tb=0
+  patch.finished=processVideo(j,j.source,['-frames:v',String(patch.end-first),...intra(j,name)],line=>{
+   if(j.window!==patch)return false
+   const base=line.match(/^#tb 0: (\d+)\/(\d+)/)
+   if(base)tb=+base[1]/+base[2]
+   if(!line.startsWith('0,'))return
+   const fields=line.split(','),size=+fields[4],time=+fields[2]*tb+at
+   const index=first+patch.offsets.length-1
+   const end=patch.offsets.at(-1)+size
+   if(!tb||!Number.isFinite(time)||index>=patch.end||Math.abs(time-j.times[index])>.0015||
+      !Number.isSafeInteger(size)||size<=0||size>MAX_FRAME||end>cap)return false
+   patch.offsets.push(end)
+  },patch).then(()=>{
+   patch.child=null
+   patch.end=patch.first+patch.offsets.length-1
+   if(patch.end===first&&j.window===patch){j.noPatch=true;discardWindow(j)}
+  })
+ }).catch(()=>{}).finally(()=>{j.pendingWindow=false})
+}
 async function build(j,source,a){
  const {file,times}=j
  if(!budget(j.lib)||!times.length||!a.w||!a.h||a.w*a.h>4096*2304||times.length>40000)return
@@ -254,7 +322,7 @@ async function build(j,source,a){
   for(let pass=0;pass<2&&current(j);pass++){
    let size=0,tb=0,invalid=false,retry=0
    const vf='select=not(mod(n\\,'+stride+'))'
-   const args=['-vf',vf,'-vsync','0','-c:v','libx264','-threads',j.compare?'3':'9','-pix_fmt','+yuv420p','-preset','ultrafast','-qp','0','-g','1','-x264-params','aud=1:sliced-threads=1:slices=12','-f','tee','[f=h264]'+name+'|[f=framecrc]pipe:1']
+   const args=['-vf',vf,...intra(j,name)]
    const pts=[],offsets=[0],expectedCount=Math.ceil(times.length/stride)
    const ok=await processVideo(j,source,args,line=>{
     if(retry||invalid)return false
@@ -330,4 +398,4 @@ async function prepare(j,source,a){
  if(!j.times.length)await indexTimes(j,source)
  if(current(j)&&restored!==null)await build(j,source,a)
 }
-module.exports={configure,usage,clear,select,start,state,read,stop,purge}
+module.exports={configure,usage,clear,select,start,state,read,focus,stop,purge}

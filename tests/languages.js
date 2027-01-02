@@ -33,7 +33,7 @@ module.exports=async function languages(win,lib,snap){
   await until("I18n.code==='"+code+"'")
   assert.equal(await language(),code)
   assert.equal(translations.code,code)
-  assert.equal(await js("document.title"),'Arcluva · '+(code==='zh-CN'?'弧光':translations.tr('设计参考')))
+  assert.equal(await js("document.title"),'Arcluva')
   assert.equal(await js("$('#brand strong').textContent"),'Arcluva')
   assert.equal(await js("$('#brand img').naturalWidth>0 && $('#brand').scrollWidth<=$('#brand').clientWidth+1"),true,code)
   assert.equal(await js("$('#nav .navrow[data-v=all]').title"),label)

@@ -3,7 +3,7 @@ const {tr}=I18n
 function applyLanguage(code){
  I18n.set(code)
  document.documentElement.lang=code
- document.title='Arcluva · '+(code==='zh-CN'?'弧光':tr('设计参考'))
+ document.title='Arcluva'
  for(const el of $$('[data-i18n]'))el.textContent=tr(el.dataset.i18n)
  for(const prop of ['title','placeholder']){
   const attr='data-i18n-'+prop
@@ -503,7 +503,7 @@ async function settings(){
  const content='<h3>'+tr('外观')+'</h3>'+Appearance.fields(tr)+
   '<div class="pair"><label>'+tr('语言')+'<select id="language" name="language">'+opts(I18n.languages,I18n.code)+'</select></label>'+
   '<label>'+tr('缩略图')+'<select name="fit">'+opts({contain:tr('完整显示'),cover:tr('填充裁切')},localStorage.fit)+'</select></label></div>'+
-  storageFields()+'<details><summary>'+esc(tr('自动收集新文件'))+'</summary><p>'+esc(state.watch||tr('未开启。开启后将复制指定目录中新添加的文件。'))+'</p><div class="row wrap">'+btn('watch','folder',tr('选择目录'))+(state.watch?btn('unwatch','x',tr('关闭监控')):'')+'</div></details><details><summary>'+esc(tr('浏览器采集'))+'</summary><p>'+esc(tr('在 Chrome 或 Edge 的扩展管理页开启开发者模式，加载下方目录中的扩展。启用采集后，Arcluva 会监控下载目录下的「Reference 采集」。'))+'</p><div class="row wrap">'+btn('extension','puzzle',tr('打开扩展目录'))+btn('extwatch','download',tr('启用采集'))+'</div></details><p class="muted about">Arcluva 1.5.0　·　'+tr('数据保存在本机')+'<br>'+esc(book.root)+'</p>'
+  storageFields()+'<details><summary>'+esc(tr('自动收集新文件'))+'</summary><p>'+esc(state.watch||tr('未开启。开启后将复制指定目录中新添加的文件。'))+'</p><div class="row wrap">'+btn('watch','folder',tr('选择目录'))+(state.watch?btn('unwatch','x',tr('关闭监控')):'')+'</div></details><details><summary>'+esc(tr('浏览器采集'))+'</summary><p>'+esc(tr('在 Chrome 或 Edge 的扩展管理页开启开发者模式，加载下方目录中的扩展。启用采集后，Arcluva 会监控下载目录下的「Reference 采集」。'))+'</p><div class="row wrap">'+btn('extension','puzzle',tr('打开扩展目录'))+btn('extwatch','download',tr('启用采集'))+'</div></details><p class="muted about">Arcluva 1.5.1　·　'+tr('数据保存在本机')+'<br>'+esc(book.root)+'</p>'
  const x=await modal(tr('偏好设置'),content,tr('保存'),box=>{Appearance.bind(box,false);bindStorage(box)})
  if(!x){Appearance.restore();return}
  if(+x.budgetMiB!==book.cacheMiB){

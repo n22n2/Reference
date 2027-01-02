@@ -181,6 +181,7 @@ async function preview(id,mark){
 }
 async function previewAction(c,value,e){
  let v=viewer;if(!v)return
+ if(['timeMark','a','b','frame'].includes(c))v.player?.flushStep()
  let a=byId.get(v.a?.id)||v.a,el=$('#stage video,#stage audio'),img=$('#stage img')
  switch(c){
   case 'close':return closePreview()
