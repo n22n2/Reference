@@ -2,6 +2,11 @@
 *
 !/.gitignore
 !/README.md
+!/translations/
+!/translations/README.zh-CN.md
+!/translations/README.ru.md
+!/translations/README.ko.md
+!/translations/README.ja.md
 !/LICENSE
 !/使用说明.md
 !/package.json
