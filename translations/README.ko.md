@@ -4,9 +4,9 @@
 
 [English](../README.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md) · **한국어** · [日本語](README.ja.md)
 
-[![Arcluva · 소개 영상 보기 · 00:51](../docs/media/film.jpg)](https://n22n2.github.io/Reference/?lang=ko#film)
+[![Arcluva · 소개 영상 보기 · 00:39](../docs/media/film.jpg)](https://n22n2.github.io/Reference/?lang=ko#film)
 
-[▶ 소개 영상 보기](https://n22n2.github.io/Reference/?lang=ko#film) · 00:51 · [MP4 다운로드](https://n22n2.github.io/Reference/media/reference.mp4?v=4898a90a) · [웹사이트](https://n22n2.github.io/Reference/?lang=ko)
+[▶ 소개 영상 보기](https://n22n2.github.io/Reference/?lang=ko#film) · 00:39 · [MP4 다운로드](https://n22n2.github.io/Reference/media/reference.mp4?v=4e5352ec) · [웹사이트](https://n22n2.github.io/Reference/?lang=ko)
 
 [Windows 10/11 x64 다운로드](https://github.com/n22n2/Reference/releases/download/v1.5.0/Reference-1.5.0-windows-x64.zip) · 새 폴더에 ZIP 전체를 풀고 **Arcluva.exe**를 실행하세요. Node.js는 필요 없습니다. 서명되지 않은 버전이므로 SHA-256을 확인하고 백신 경고가 뜨면 실행을 중지하세요.
 

@@ -19,7 +19,7 @@ Arcluva (formerly Reference) uses semantic versions and annotated Git tags. A pu
 - The frame cache defaults to **1 GiB per library**, down from 2 GiB. Choose 128 MiB to 8 GiB or turn it off in **Preferences → Storage and cache**. Clear unused frames without removing originals, tags or thumbnails. Lower limits can reduce the number of cached frames during fast scrubbing. Cached frames retain their original dimensions.
 - Large grids, lists, masonry layouts and filmstrips now render nearby items as you scroll. Search reuses indexed text across keystrokes. Preview tools release decoders and rendering resources on close.
 - Updated the English, Simplified Chinese, Russian, Korean and Japanese user guides.
-- Refreshed the [product site](https://n22n2.github.io/Reference/) and added [the Arcluva film](https://n22n2.github.io/Reference/#film), a demo with English and Chinese titles and optional Russian, Korean and Japanese subtitles.
+- Refreshed the [product site](https://n22n2.github.io/Reference/) and added [the Arcluva film](https://n22n2.github.io/Reference/#film), a demo with Chinese titles and optional English subtitles.
 
 ### Upgrade notes
 

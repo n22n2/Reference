@@ -4,9 +4,9 @@
 
 [English](../README.md) · [简体中文](README.zh-CN.md) · **Русский** · [한국어](README.ko.md) · [日本語](README.ja.md)
 
-[![Arcluva · Смотреть видео · 00:51](../docs/media/film.jpg)](https://n22n2.github.io/Reference/?lang=ru#film)
+[![Arcluva · Смотреть видео · 00:39](../docs/media/film.jpg)](https://n22n2.github.io/Reference/?lang=ru#film)
 
-[▶ Смотреть видео](https://n22n2.github.io/Reference/?lang=ru#film) · 00:51 · [Скачать MP4](https://n22n2.github.io/Reference/media/reference.mp4?v=4898a90a) · [Сайт](https://n22n2.github.io/Reference/?lang=ru)
+[▶ Смотреть видео](https://n22n2.github.io/Reference/?lang=ru#film) · 00:39 · [Скачать MP4](https://n22n2.github.io/Reference/media/reference.mp4?v=4e5352ec) · [Сайт](https://n22n2.github.io/Reference/?lang=ru)
 
 [Скачать для Windows 10/11 x64](https://github.com/n22n2/Reference/releases/download/v1.5.0/Reference-1.5.0-windows-x64.zip) · Распакуйте весь ZIP в новую папку и запустите **Arcluva.exe**. Node.js не нужен. Сборка без цифровой подписи. Проверьте SHA-256. При предупреждении антивируса остановитесь и проверьте файл.
 

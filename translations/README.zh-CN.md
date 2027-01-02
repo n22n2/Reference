@@ -4,9 +4,9 @@
 
 [English](../README.md) · **简体中文** · [Русский](README.ru.md) · [한국어](README.ko.md) · [日本語](README.ja.md)
 
-[![Arcluva · 观看宣传片 · 00:51](../docs/media/film.jpg)](https://n22n2.github.io/Reference/?lang=zh#film)
+[![Arcluva · 观看宣传片 · 00:39](../docs/media/film.jpg)](https://n22n2.github.io/Reference/?lang=zh#film)
 
-[▶ 观看宣传片](https://n22n2.github.io/Reference/?lang=zh#film) · 00:51 · [下载 MP4](https://n22n2.github.io/Reference/media/reference.mp4?v=4898a90a) · [官网](https://n22n2.github.io/Reference/?lang=zh)
+[▶ 观看宣传片](https://n22n2.github.io/Reference/?lang=zh#film) · 00:39 · [下载 MP4](https://n22n2.github.io/Reference/media/reference.mp4?v=4e5352ec) · [官网](https://n22n2.github.io/Reference/?lang=zh)
 
 [下载 Windows 10/11 x64 免安装版](https://github.com/n22n2/Reference/releases/download/v1.5.0/Reference-1.5.0-windows-x64.zip) · 完整解压到新文件夹，打开 **Arcluva.exe** 即可，无需安装 Node.js。此版未签名，请先核对 SHA-256。如遇安全软件报警，请停止运行并核查。
 
