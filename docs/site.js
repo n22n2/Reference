@@ -9,7 +9,7 @@ const strings = {
     "Extract the entire ZIP into a new folder and open Arcluva.exe. No account required. This build is unsigned. Check the SHA-256 before opening it. If your antivirus alerts you, stop and investigate.",
     "User guide", "Releases", "Library with twelve example images and clips", "Arcluva",
     "Compare", "Board", "Two effects sharing a single timeline", "Six references arranged on a board",
-    "Compare selected clips", "Open the reference board", "Arcluva · formerly Reference"
+    "Compare selected clips", "Open the reference board"
   ],
   zh: [
     "逐帧看动作，\n留住灵感。",
@@ -21,7 +21,7 @@ const strings = {
     "完整解压 ZIP 到新文件夹，打开 Arcluva.exe 即可。无需账号。此版本未签名，运行前请核对 SHA-256。若安全软件报警，请停止运行并核查。",
     "使用说明", "所有版本", "包含 12 份示例图片和视频的素材库", "Arcluva 弧光",
     "同步对比", "参考画板", "两段特效视频共用时间轴", "画板上排列的六份参考素材",
-    "同步对比所选视频", "打开参考画板", "Arcluva 弧光 · 原名 Reference"
+    "同步对比所选视频", "打开参考画板"
   ],
   ru: [
     "Изучайте движение\nкадр за кадром.",
@@ -33,7 +33,7 @@ const strings = {
     "Распакуйте ZIP целиком в новую папку и запустите Arcluva.exe. Регистрация не нужна. Сборка без цифровой подписи. Проверьте SHA-256 перед запуском. При предупреждении антивируса остановитесь и проверьте файл.",
     "Руководство", "Все версии", "Библиотека с 12 примерами изображений и видео", "Arcluva",
     "Сравнение", "Доска", "Два эффекта на общей шкале времени", "Шесть примеров на доске",
-    "Сравнить выбранные видео", "Открыть доску", "Arcluva · ранее Reference"
+    "Сравнить выбранные видео", "Открыть доску"
   ],
   ko: [
     "움직임을 살펴보고\n한 프레임을 담으세요.",
@@ -45,7 +45,7 @@ const strings = {
     "ZIP 전체를 새 폴더에 풀고 Arcluva.exe를 실행하세요. 계정은 필요 없습니다. 서명되지 않은 버전입니다. 실행 전에 SHA-256을 확인하고 백신 경고가 발생하면 실행을 중지하고 파일을 확인하세요.",
     "사용 설명서", "전체 버전", "이미지와 동영상 예시 12개가 있는 라이브러리", "Arcluva",
     "비교", "보드", "한 타임라인에 동기화한 효과 영상 두 개", "보드에 배치한 여섯 개의 참고 자료",
-    "선택한 동영상 비교", "참고 자료 보드 열기", "Arcluva · 이전 이름 Reference"
+    "선택한 동영상 비교", "참고 자료 보드 열기"
   ],
   ja: [
     "動きを読み解く。\n一瞬を切り取る。",
@@ -57,7 +57,7 @@ const strings = {
     "ZIP 全体を新しいフォルダーに展開し、Arcluva.exe を開きます。アカウントは不要です。未署名のため、実行前に SHA-256 を確認してください。ウイルス対策ソフトの警告が出たら実行を中止して確認してください。",
     "使い方", "すべてのバージョン", "画像と動画のサンプル12点が並ぶライブラリ", "Arcluva",
     "比較", "ボード", "タイムラインを共有する2本のエフェクト動画", "ボードに並べた6点の参考資料",
-    "選択した動画を比較", "資料ボードを開く", "Arcluva · 旧称 Reference"
+    "選択した動画を比較", "資料ボードを開く"
   ]
 }
 
