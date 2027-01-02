@@ -4,9 +4,9 @@
 
 [English](../README.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md) · [한국어](README.ko.md) · **日本語**
 
-[![Arcluva · 紹介動画を見る · 00:48](../docs/media/film.jpg)](https://n22n2.github.io/Reference/?lang=ja#film)
+[![Arcluva · 紹介動画を見る · 00:51](../docs/media/film.jpg)](https://n22n2.github.io/Reference/?lang=ja#film)
 
-[▶ 紹介動画を見る](https://n22n2.github.io/Reference/?lang=ja#film) · 00:48 · [MP4 をダウンロード](https://n22n2.github.io/Reference/media/reference.mp4) · [公式サイト](https://n22n2.github.io/Reference/?lang=ja)
+[▶ 紹介動画を見る](https://n22n2.github.io/Reference/?lang=ja#film) · 00:51 · [MP4 をダウンロード](https://n22n2.github.io/Reference/media/reference.mp4?v=4898a90a) · [公式サイト](https://n22n2.github.io/Reference/?lang=ja)
 
 [Windows 10/11 x64 版をダウンロード](https://github.com/n22n2/Reference/releases/download/v1.5.0/Reference-1.5.0-windows-x64.zip) · 新しいフォルダーに ZIP 全体を展開して **Arcluva.exe** を起動します。Node.js は不要です。未署名のため、SHA-256 を確認してください。ウイルス対策ソフトの警告が出たら実行を中止してください。
 

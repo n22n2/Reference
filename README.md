@@ -4,9 +4,9 @@
 
 **English** · [简体中文](translations/README.zh-CN.md) · [Русский](translations/README.ru.md) · [한국어](translations/README.ko.md) · [日本語](translations/README.ja.md)
 
-[![Arcluva · Watch the film · 00:48](docs/media/film.jpg)](https://n22n2.github.io/Reference/?lang=en#film)
+[![Arcluva · Watch the film · 00:51](docs/media/film.jpg)](https://n22n2.github.io/Reference/?lang=en#film)
 
-[▶ Watch the film](https://n22n2.github.io/Reference/?lang=en#film) · 00:48 · [Download MP4](https://n22n2.github.io/Reference/media/reference.mp4)
+[▶ Watch the film](https://n22n2.github.io/Reference/?lang=en#film) · 00:51 · [Download MP4](https://n22n2.github.io/Reference/media/reference.mp4?v=4898a90a)
 
 [![Download Arcluva 1.5.0 for Windows x64](docs/media/download.svg)](https://github.com/n22n2/Reference/releases/download/v1.5.0/Reference-1.5.0-windows-x64.zip)
 
@@ -52,7 +52,7 @@ Get-FileHash -Algorithm SHA256 -LiteralPath .\Reference-1.5.0-windows-x64.zip
 
 [Play the timeline demo](https://n22n2.github.io/Reference/media/demo.mp4) · [Light theme](docs/media/light.webp)
 
-The 48-second film shows Arcluva in use with a demo library. The opening and closing shots were generated with Seedance 2.6 Flash. Jimeng generated the original score.
+The 51-second film shows Arcluva in use with a demo library. The opening and closing shots were generated with Seedance 2.6 Flash. The original score and sound effects were created with Jimeng.
 
 ### Run from source
 
